@@ -28,6 +28,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// copy and paste work in text fields.
     private func mainMenu(settings: SettingsWindowController) -> NSMenu {
         let app = NSMenu()
+        app.addItem(withTitle: "About LinkBar", action: #selector(showAbout), keyEquivalent: "")
+        app.addItem(.separator())
         app.addItem(withTitle: "Settings…", action: #selector(SettingsWindowController.show), keyEquivalent: ",")
             .target = settings
         app.addItem(.separator())
@@ -52,5 +54,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             main.addItem(item)
         }
         return main
+    }
+
+    @objc private func showAbout() {
+        AboutPanel.show()
     }
 }

@@ -13,6 +13,7 @@ final class MenuBarController: NSObject, NSWindowDelegate {
     /// Where the window hangs from. Its content changes height, and the top edge must not move when it does.
     private var topLeft = NSPoint.zero
     private var isResizing = false
+    private var iconUpdates: Task<Void, Never>?
 
     private static let gapBelowMenuBar: CGFloat = 6
     private static let screenMargin: CGFloat = 8
@@ -21,7 +22,8 @@ final class MenuBarController: NSObject, NSWindowDelegate {
         self.model = model
         super.init()
 
-        statusItem.button?.image = NSImage(systemSymbolName: "web.camera", accessibilityDescription: "LinkBar")
+        statusItem.button?.image = MenuBarIcon.image(streaming: false)
+        statusItem.button?.appearsDisabled = true
         statusItem.button?.target = self
         statusItem.button?.action = #selector(toggle)
 
@@ -33,6 +35,15 @@ final class MenuBarController: NSObject, NSWindowDelegate {
         panel.contentView = backing
         panel.delegate = self
         panel.onEscape = { [weak self] in self?.close() }
+
+        iconUpdates = Task { [weak self, model] in
+            for await (connected, streaming) in Observations({ (model.isConnected, model.isStreaming == true) }) {
+                guard let button = self?.statusItem.button else { return }
+                button.image = MenuBarIcon.image(streaming: streaming)
+                // Dimmed, as macOS draws a menu bar item that has nothing to act on.
+                button.appearsDisabled = !connected
+            }
+        }
     }
 
     @objc private func toggle() {

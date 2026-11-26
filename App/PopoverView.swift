@@ -140,6 +140,7 @@ private struct HeaderView: View {
                     Button(updateTitle) { model.updater.checkForUpdates() }
                         .disabled(!model.updater.canCheckNow)
                 }
+                Button("About LinkBar") { AboutPanel.show() }
                 Button("Settings…") { showSettings() }
                 Divider()
                 Button("Quit LinkBar") { NSApp.terminate(nil) }

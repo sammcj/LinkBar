@@ -65,11 +65,32 @@ func snapshotAfterNavigation() async throws {
     window.orderOut(nil)
 }
 
+/// The menu bar glyph in both states, at 2x, black as a template image is drawn on a light menu bar.
+func snapshotMenuBarIcon() throws {
+    for streaming in [false, true] {
+        let image = MenuBarIcon.image(streaming: streaming)
+        guard
+            let bitmap = NSBitmapImageRep(
+                bitmapDataPlanes: nil, pixelsWide: 36, pixelsHigh: 36, bitsPerSample: 8, samplesPerPixel: 4,
+                hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)
+        else { return }
+        bitmap.size = image.size
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: bitmap)
+        image.draw(in: NSRect(origin: .zero, size: image.size))
+        NSGraphicsContext.restoreGraphicsState()
+        let file = folder.appending(path: "menubar-\(streaming ? "streaming" : "idle").png")
+        try bitmap.representation(using: .png, properties: [:])?.write(to: file)
+        print(file.path(percentEncoded: false))
+    }
+}
+
 Task {
     // The camera takes a moment to open and report its settings.
     for _ in 0..<40 where !model.isConnected { try? await Task.sleep(for: .milliseconds(100)) }
     try? await Task.sleep(for: .milliseconds(800))
     do {
+        try snapshotMenuBarIcon()
         try await snapshotAfterNavigation()
         for accent in [AccentChoice.orange, .purple] {
             model.accentOverride = accent

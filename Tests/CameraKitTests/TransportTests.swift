@@ -119,6 +119,23 @@ import Testing
         #expect(temperature?.overriddenBy == .whiteBalanceAuto)
     }
 
+    @Test func defaultsComeFromTheCamera() {
+        let transport = FakeTransport(
+            topology: Fixtures.link2CPro.topology,
+            controls: [
+                ControlAddress(unit: 5, selector: 0x02): .init(
+                    current: [70, 0], minimum: [0, 0], maximum: [100, 0], defaultValue: [50, 0]),
+                ControlAddress(unit: 5, selector: 0x03): .init(current: [50, 0], minimum: [0, 0], maximum: [100, 0]),
+                ControlAddress(unit: 5, selector: 0x0B): .init(current: [0], defaultValue: [1]),
+            ])
+        let defaults = Dictionary(
+            uniqueKeysWithValues: UVCStandardControls(transport: transport).descriptors.map { ($0.id, $0.defaultValue) }
+        )
+        #expect(defaults[.brightness] == .number(50))
+        #expect(defaults[.whiteBalanceAuto] == .bool(true))
+        #expect(defaults[.contrast] == .some(nil))
+    }
+
     @Test func zoomIsAMultiplierOnTheWire() throws {
         let controls = UVCStandardControls(transport: transport)
         #expect(try controls.read(.zoom) == .number(1))

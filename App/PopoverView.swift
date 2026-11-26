@@ -48,7 +48,7 @@ struct PopoverView: View {
             }
             if model.isConnected {
                 // Outside the pages, so the video keeps running while the user moves between them.
-                if model.preferences.showPreview {
+                if model.preferences.showPreview && !model.isPreviewDetached {
                     PreviewPane()
                         .frame(height: PopoverLayout.previewHeight)
                 }
@@ -423,10 +423,20 @@ private struct DetailPage: View {
         // The scroll bar, when there is one, sits at the window's edge and not over the controls.
         .padding(.horizontal, -PopoverLayout.padding)
         // Under the rows, where the pointer already is after the last change.
-        Button {
-            model.page = .main
-        } label: {
-            Label("Back", systemImage: "chevron.left")
+        HStack(spacing: Theme.gap) {
+            pageButton("Back", systemImage: "chevron.left") { model.page = .main }
+            if group == .image {
+                let defaults = model.resetSettings(for: group)
+                pageButton("Reset", systemImage: "arrow.counterclockwise") { model.apply(defaults) }
+                    .disabled(defaults.isEmpty)
+                    .help("Put the image settings back to the camera's defaults")
+            }
+        }
+    }
+
+    private func pageButton(_ title: String, systemImage: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Label(title, systemImage: systemImage)
                 .font(Theme.labelStrong)
                 .frame(maxWidth: .infinity)
                 .frame(height: PopoverLayout.backHeight)

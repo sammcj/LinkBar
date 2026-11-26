@@ -7,6 +7,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let model = AppModel()
     private var settings: SettingsWindowController?
     private var menuBar: MenuBarController?
+    private var preview: PreviewWindowController?
 
     static func main() {
         let application = NSApplication.shared
@@ -21,6 +22,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let settings = SettingsWindowController(model: model)
         self.settings = settings
         menuBar = MenuBarController(model: model) { settings.show() }
+        preview = PreviewWindowController(model: model)
         NSApp.mainMenu = mainMenu(settings: settings)
     }
 

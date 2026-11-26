@@ -161,19 +161,24 @@ public struct UVCStandardControls: Sendable {
 
         let kind: ControlKind
         var base = 1.0
+        let fallback = raw(.getDef)
+        var defaultValue: ControlValue?
         switch spec.shape {
         case .toggle:
             guard raw(.getCur) != nil else { return nil }
             kind = .toggle
+            defaultValue = fallback.map { .bool($0 != 0) }
         case .powerLine:
             guard raw(.getCur) != nil else { return nil }
             let highest = Int(raw(.getMax) ?? 2)
+            // No default: the right setting follows the local mains frequency, which a reset must not change.
             kind = .choice(Array(powerLineOptions.prefix(max(3, min(highest + 1, powerLineOptions.count)))))
         case .range, .zoom:
             guard let low = raw(.getMin), let high = raw(.getMax), high > low else { return nil }
             let step = max(raw(.getRes) ?? 1, 1)
             if spec.shape == .zoom, low > 0 { base = low }
             kind = .range(min: low / base, max: high / base, step: step / base)
+            if let fallback, (low...high).contains(fallback) { defaultValue = .number(fallback / base) }
         }
         let descriptor = ControlDescriptor(
             id: spec.id,
@@ -181,7 +186,8 @@ public struct UVCStandardControls: Sendable {
             group: spec.group,
             kind: kind,
             stage: spec.stage,
-            overriddenBy: spec.overriddenBy
+            overriddenBy: spec.overriddenBy,
+            defaultValue: defaultValue
         )
         return Entry(spec: spec, address: address, descriptor: descriptor, base: base)
     }

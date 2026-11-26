@@ -74,7 +74,9 @@ struct PresetApply: AsyncParsableCommand {
             throw ValidationError("No preset named \"\(name)\" for \(session.device.name).")
         }
         // Saving an experimental control into a preset was the opt-in.
-        try await session.apply(preset.settings, allowExperimental: true)
+        // A preset saved by an older version can name a control that has since been removed.
+        let known = preset.settings.filter { session.controller.descriptor(for: $0.key) != nil }
+        try await session.apply(known, allowExperimental: true)
     }
 }
 

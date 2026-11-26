@@ -1,6 +1,6 @@
 # LinkBar - plan and spec
 
-Status: phases 0 to 7 are built and pass lint, the unit tests and both builds. The transport, modes, zoom, framing and every registry control have been run against the camera (firmware v0.3.5.8). Sticky re-apply across a stream restart, the popover checks and the picture controls have been confirmed by eye. Still open: the audio controls and tracking speed (still experimental), mic latency, the sandbox test and the first run of `make release`.
+Status: phases 0 to 7 are built and pass lint, the unit tests and both builds. The transport, modes, zoom, framing and every registry control have been run against the camera (firmware v0.3.5.8). Sticky re-apply across a stream restart, the popover checks and the picture controls have been confirmed by eye. Still open: audio mode and noise reduction (still experimental), mic latency, the sandbox test and the first run of `make release`.
 
 LinkBar is a native macOS menu bar app, with a `linkctl` CLI, that controls an Insta360 Link 2C Pro: framing, modes, audio, image settings and presets. It replaces the Objective-C `linkcam` app and avoids running the official controller.
 
@@ -273,7 +273,7 @@ The first builds are not sandboxed. These rules keep a sandboxed build possible:
 | Login item | `SMAppService` |
 
 - Strict concurrency checking is on for every target.
-- The preview runs only while the popover is on screen. The window is hidden, not destroyed, so capture follows `AppModel.isPopoverOpen`.
+- The preview runs only while the popover or the detached preview window is on screen. The popover is hidden, not destroyed, so capture follows `AppModel.isPopoverOpen` and `AppModel.isPreviewDetached`. Both previews share one capture session.
 - The preview starts with the camera locked for configuration, so the session keeps the video format already in use. Left to choose its own, it changed the format and froze the picture in a running call for 2 to 3 seconds.
 - swift-argument-parser is the only package dependency. XcodeGen is a build tool, already installed through Homebrew.
 - The app target needs `xcodebuild` for the asset catalogue, entitlements and archive steps. All logic lives in the Swift package and also builds with `swift build`.
@@ -283,7 +283,7 @@ The first builds are not sandboxed. These rules keep a sandboxed build possible:
 
 ## 6. Interfaces
 
-Popover, 340 pt wide, top to bottom: header (camera name, live or idle badge, pin, menu), 16:9 preview, preset chips, mode tiles, framing card (zoom slider, zoom shortcuts, round direction pad with recentre), mic card (mute, volume, audio mode), then links to the image, audio and auto framing sections. A section, and the new preset form, replaces everything under the preview as a page with a back button at the top and another under its rows. Zoom shortcuts are 1x, 1.5x, 1.7x, 2x, 3x and 4x. Settings window: general (launch at login, preview, accent colour, sticky groups, experimental controls), presets, device panel.
+Popover, 340 pt wide, top to bottom: header (camera name, live or idle badge, pin, menu), 16:9 preview, preset chips, mode tiles, framing card (zoom slider, zoom shortcuts, round direction pad with recentre), mic card (mute, volume, audio mode), then links to the image, audio and auto framing sections. A section, and the new preset form, replaces everything under the preview as a page with a back button at the top and another under its rows. The image page has a reset button beside the bottom back button. The preview's expand button opens it in its own floating, resizable 16:9 window that remembers its frame. While that window is open the popover shows no preview and stays pinned. Zoom shortcuts are 1x, 1.5x, 1.7x, 2x, 3x and 4x. Settings window: general (launch at login, preview, accent colour, sticky groups, experimental controls), presets, device panel.
 
 Shell: AppKit owns the menu bar icon (`NSStatusItem`), the popover (a borderless non-activating `NSPanel`) and the settings window, and hosts the SwiftUI views in them. `MenuBarExtra` cannot keep its window open, which the pin needs. The popover closes on a click elsewhere unless pinned. A pinned popover floats above other windows and can be dragged by its header. The pin is not saved.
 
@@ -316,7 +316,7 @@ Checked on the camera so far (details in the protocol reference):
 - Phase 0: the Swift scan matches the probe (96 selectors, same lengths). Brightness and zoom set by direct request while Photo Booth streams. Sandbox test not done.
 - Phase 1: modes, zoom and framing work while streaming. Idle, all three are deferred until a stream starts.
 - Phase 4: all four audio modes and noise reduction write and read back. Not yet compared with the official app. Beamforming does not apply to the 2C Pro.
-- Phase 5: exposure, ISO, shutter, HDR, mirror, flip, filter and anti-flicker write and read back. "Mute in privacy mode" is refused by this camera.
+- Phase 5: exposure, ISO, shutter, HDR, mirror, flip, filter and anti-flicker write and read back. "Mute in privacy mode" is refused by this camera, so LinkBar does not offer it.
 - Phases 2, 3, 6: not yet checked on the camera.
 - Phase 6: `linkctl diag mic-latency` takes the measurements. Step 4 is answered: the official binary has no standby or keep-alive control.
 - Phase 7: `make release` follows the release pattern of the owner's other apps and has not been run. Tested without credentials: the DMG step with an ad-hoc signature, the feed stamped into a build, the Worker's tests and config, and the upload as a dry run. The update Worker is deployed. Not yet run: notarisation, appcast signing and its verification, and a real update.
@@ -375,7 +375,7 @@ Phase 6 plan:
 
 - **The system UVC driver may overwrite directly-set standard controls when a stream starts.** Checked in phase 0. Fallback: write those controls through CoreMediaIO, or re-apply them in the reconciler.
 - **The USB transport may not work inside the sandbox.** Checked in phase 0. If it fails, the App Store route is closed and Developer ID distribution remains.
-- **Value encodings for decoded selectors are guesses until tested.** A registry control is experimental until its effect has been seen, and `VendorControl.confirmed` lists the ones that have. The app hides an experimental control and `linkctl` refuses to write it without `--experimental`. Audio mode, AI noise reduction, tracking speed, mute in privacy mode and host mic volume are still experimental.
+- **Value encodings for decoded selectors are guesses until tested.** A registry control is experimental until its effect has been seen, and `VendorControl.confirmed` lists the ones that have. The app hides an experimental control and `linkctl` refuses to write it without `--experimental`. Audio mode and AI noise reduction are still experimental.
 - **Some decoded selectors report a different length on the 2C Pro.** Send the length the camera reports and zero-pad, as linkcam does for video mode.
 - **Firmware updates can move selectors.** Registry entries carry the firmware version they were verified on. Probe output is kept as a fixture per version.
 - **Audio modes are unavailable at 4K30 portrait.** Read back after every write and surface the mismatch.

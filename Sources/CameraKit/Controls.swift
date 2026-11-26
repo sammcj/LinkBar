@@ -183,6 +183,8 @@ public struct ControlDescriptor: Sendable, Equatable, Identifiable {
     public let experimental: Bool
     /// A toggle that takes this control over while it is on (white balance temperature under auto white balance).
     public let overriddenBy: ControlID?
+    /// What a reset to defaults writes. Nil when the camera gives none and there is no safe choice.
+    public let defaultValue: ControlValue?
 
     public init(
         id: ControlID,
@@ -192,7 +194,8 @@ public struct ControlDescriptor: Sendable, Equatable, Identifiable {
         stage: ApplyStage,
         needsStream: Bool = false,
         experimental: Bool = false,
-        overriddenBy: ControlID? = nil
+        overriddenBy: ControlID? = nil,
+        defaultValue: ControlValue? = nil
     ) {
         self.id = id
         self.title = title
@@ -202,6 +205,24 @@ public struct ControlDescriptor: Sendable, Equatable, Identifiable {
         self.needsStream = needsStream
         self.experimental = experimental
         self.overriddenBy = overriddenBy
+        self.defaultValue = defaultValue
+    }
+}
+
+extension [ControlDescriptor] {
+    /// The defaults that differ from `current`. A control taken over by a toggle whose default is on is left
+    /// out, because the toggle sets it.
+    public func resetSettings(from current: CameraSettings) -> CameraSettings {
+        var settings: CameraSettings = [:]
+        for descriptor in self {
+            guard let wanted = descriptor.defaultValue else { continue }
+            if let owner = descriptor.overriddenBy, first(where: { $0.id == owner })?.defaultValue != .bool(false) {
+                continue
+            }
+            if let live = current[descriptor.id], live.isClose(to: wanted) { continue }
+            settings[descriptor.id] = wanted
+        }
+        return settings
     }
 }
 

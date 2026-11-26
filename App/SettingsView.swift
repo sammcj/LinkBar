@@ -89,10 +89,6 @@ private struct GeneralSettings: View {
                 }
             } header: {
                 Text("Restore when the camera starts")
-            } footer: {
-                Text(
-                    "The camera forgets its mode each time it starts. LinkBar puts back your last choice for the groups switched on here."
-                )
             }
             Section {
                 Toggle("Show experimental controls", isOn: preferenceBinding(\.showExperimental))

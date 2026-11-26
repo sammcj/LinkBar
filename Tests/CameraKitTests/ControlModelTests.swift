@@ -17,6 +17,31 @@ import Testing
         #expect(try JSONDecoder().decode(CameraSettings.self, from: Data(json.utf8)) == settings)
     }
 
+    @Test func resetWritesOnlyDefaultsThatDifferAndLeavesOverriddenControlsToTheirToggle() {
+        let descriptors = [
+            ControlDescriptor(
+                id: .brightness, title: "Brightness", group: .image, kind: .range(min: 0, max: 100, step: 1),
+                stage: .image, defaultValue: .number(50)),
+            ControlDescriptor(
+                id: .contrast, title: "Contrast", group: .image, kind: .range(min: 0, max: 100, step: 1),
+                stage: .image, defaultValue: .number(50)),
+            ControlDescriptor(
+                id: .gain, title: "Gain", group: .image, kind: .range(min: 0, max: 100, step: 1), stage: .image),
+            ControlDescriptor(
+                id: .whiteBalanceAuto, title: "Auto white balance", group: .image, kind: .toggle, stage: .image,
+                defaultValue: .bool(true)),
+            ControlDescriptor(
+                id: .whiteBalanceTemperature, title: "White balance", group: .image,
+                kind: .range(min: 2000, max: 10000, step: 1), stage: .image, overriddenBy: .whiteBalanceAuto,
+                defaultValue: .number(4600)),
+        ]
+        let current: CameraSettings = [
+            .brightness: .number(70), .contrast: .number(50), .gain: .number(10), .whiteBalanceAuto: .bool(false),
+            .whiteBalanceTemperature: .number(5600),
+        ]
+        #expect(descriptors.resetSettings(from: current) == [.brightness: .number(50), .whiteBalanceAuto: .bool(true)])
+    }
+
     @Test func rangeValuesAreClampedAndSnapped() throws {
         let zoom = ControlDescriptor(
             id: .zoom, title: "Zoom", group: .framing, kind: .range(min: 1, max: 4, step: 0.5), stage: .zoom)

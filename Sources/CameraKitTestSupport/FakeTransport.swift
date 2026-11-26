@@ -7,6 +7,7 @@ public final class FakeTransport: ControlTransport, @unchecked Sendable {
         public var current: [UInt8]?
         public var minimum: [UInt8]?
         public var maximum: [UInt8]?
+        public var defaultValue: [UInt8]?
         /// Set for extension unit controls, which answer GET_LEN.
         public var reportedLength: Int?
         public var info: UInt8
@@ -15,12 +16,14 @@ public final class FakeTransport: ControlTransport, @unchecked Sendable {
             current: [UInt8]?,
             minimum: [UInt8]? = nil,
             maximum: [UInt8]? = nil,
+            defaultValue: [UInt8]? = nil,
             reportedLength: Int? = nil,
             info: UInt8 = 3
         ) {
             self.current = current
             self.minimum = minimum
             self.maximum = maximum
+            self.defaultValue = defaultValue
             self.reportedLength = reportedLength
             self.info = info
         }
@@ -119,9 +122,10 @@ public final class FakeTransport: ControlTransport, @unchecked Sendable {
             answer = controls[address]?.current
         case .getMin: answer = control.minimum
         case .getMax: answer = control.maximum
+        case .getDef: answer = control.defaultValue
         case .getLen: answer = control.reportedLength.map { ByteCodec.bytes(Int64($0), count: 2) }
         case .getInfo: answer = [control.info]
-        case .getRes, .getDef, .setCur: answer = nil
+        case .getRes, .setCur: answer = nil
         }
         guard let answer else { throw CameraError.requestFailed(address, code: Self.stall) }
         return Array(answer.prefix(length))

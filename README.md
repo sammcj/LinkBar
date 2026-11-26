@@ -13,7 +13,7 @@ A macOS menu bar app and `linkctl` CLI for the Insta360 Link 2C Pro webcam. It c
 - **Sticky settings**: the camera resets to normal mode on every new stream. LinkBar puts the chosen mode and framing back each time a stream starts.
 - **Presets**: save and apply groups of settings. The app and `linkctl` share them.
 - **Image and audio**: exposure, white balance, HDR, anti-flicker, filters, mic volume and mute.
-- **Live preview** in the popover, captured only while it is open, plus launch at login.
+- **Live preview** in the popover or its own resizable window, captured only while one is open, plus launch at login.
 
 ## Requirements
 

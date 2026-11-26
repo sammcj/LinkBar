@@ -359,7 +359,7 @@ private func makeDriver(_ transport: any ControlTransport) throws -> Insta360Dri
         #expect(Set(ids).count == ids.count)
         let experimental = Set(VendorControl.registry.filter(\.descriptor.experimental).map(\.descriptor.id))
         #expect(
-            experimental == [.audioMode, .audioNoiseReduction, .trackSpeed, .muteInPrivacy, .hostMicVolume])
+            experimental == [.audioMode, .audioNoiseReduction])
     }
 
     @Test func rawWritesAreLimitedToKnownSafeSelectors() {

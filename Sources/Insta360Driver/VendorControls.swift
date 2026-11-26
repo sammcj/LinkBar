@@ -11,8 +11,6 @@ extension ControlID {
     public static let flipVertical: ControlID = "image.flipVertical"
     public static let filter: ControlID = "insta360.filter"
     public static let compositionStyle: ControlID = "insta360.compositionStyle"
-    public static let trackSpeed: ControlID = "insta360.trackSpeed"
-    public static let muteInPrivacy: ControlID = "insta360.muteInPrivacyMode"
     public static let hostMicVolume: ControlID = "insta360.hostMicVolume"
 }
 
@@ -107,7 +105,8 @@ extension VendorControl {
         _ group: ControlCategory,
         _ address: Insta360.Selector,
         _ options: [(UInt8, String, String)],
-        stage: ApplyStage? = nil
+        stage: ApplyStage? = nil,
+        defaultValue: ControlValue? = nil
     ) -> VendorControl {
         VendorControl(
             descriptor: ControlDescriptor(
@@ -116,7 +115,8 @@ extension VendorControl {
                 group: group,
                 kind: .choice(options.map { ControlOption($0.1, $0.2) }),
                 stage: stage ?? (group == .audio ? .audio : .image),
-                experimental: !confirmed.contains(id)
+                experimental: !confirmed.contains(id),
+                defaultValue: defaultValue
             ),
             address: address,
             codec: .options(bytes: 1, table: Dictionary(uniqueKeysWithValues: options.map { (UInt16($0.0), $0.1) }))
@@ -128,7 +128,8 @@ extension VendorControl {
         _ title: String,
         _ group: ControlCategory,
         _ address: Insta360.Selector,
-        _ codec: Codec
+        _ codec: Codec,
+        defaultValue: ControlValue? = nil
     ) -> VendorControl {
         VendorControl(
             descriptor: ControlDescriptor(
@@ -137,7 +138,8 @@ extension VendorControl {
                 group: group,
                 kind: .toggle,
                 stage: group == .audio ? .audio : .image,
-                experimental: !confirmed.contains(id)
+                experimental: !confirmed.contains(id),
+                defaultValue: defaultValue
             ),
             address: address,
             codec: codec
@@ -150,7 +152,8 @@ extension VendorControl {
         _ address: Insta360.Selector,
         range: ClosedRange<Double>,
         step: Double,
-        codec: Codec
+        codec: Codec,
+        defaultValue: ControlValue? = nil
     ) -> VendorControl {
         VendorControl(
             descriptor: ControlDescriptor(
@@ -160,17 +163,18 @@ extension VendorControl {
                 kind: .range(min: range.lowerBound, max: range.upperBound, step: step),
                 stage: .image,
                 experimental: !confirmed.contains(id),
-                overriddenBy: id == .exposureCompensation ? nil : .exposureAuto
+                overriddenBy: id == .exposureCompensation ? nil : .exposureAuto,
+                defaultValue: defaultValue
             ),
             address: address,
             codec: codec
         )
     }
 
-    /// Controls whose effect on the picture has been seen on the Link 2C Pro, firmware v0.3.5.8.
+    /// Controls whose effect has been seen on the Link 2C Pro, firmware v0.3.5.8.
     private static let confirmed: Set<ControlID> = [
         .exposureAuto, .exposureCompensation, .exposureISO, .exposureShutter, .hdr, .mirror, .flipVertical, .filter,
-        .compositionStyle,
+        .compositionStyle, .hostMicVolume,
     ]
 
     /// Shutter speeds the official controller offers, as the denominator of the exposure time in seconds.
@@ -187,10 +191,12 @@ extension VendorControl {
         ),
         toggle(
             .audioNoiseReduction, "AI noise reduction", .audio, Insta360.Selector(.primary, 0x07), .flag(on: 1, off: 0)),
-        toggle(.exposureAuto, "Auto exposure", .image, Insta360.Selector(.primary, 0x1e), .flag(on: 2, off: 1)),
+        toggle(
+            .exposureAuto, "Auto exposure", .image, Insta360.Selector(.primary, 0x1e), .flag(on: 2, off: 1),
+            defaultValue: .bool(true)),
         number(
             .exposureCompensation, "Exposure (EV)", Insta360.Selector(.primary, 0x09),
-            range: -3...3, step: 0.1, codec: .scaled(bytes: 2, signed: true, scale: 100)
+            range: -3...3, step: 0.1, codec: .scaled(bytes: 2, signed: true, scale: 100), defaultValue: .number(0)
         ),
         number(
             .exposureISO, "ISO", Insta360.Selector(.primary, 0x19),
@@ -210,27 +216,23 @@ extension VendorControl {
             // In auto exposure the camera picks speeds between the listed ones.
             codec: .nearestOption(bytes: 2, values: shutterDenominators)
         ),
-        toggle(.hdr, "HDR", .image, Insta360.featureMask, .maskBit(2)),
-        toggle(.mirror, "Mirror", .image, Insta360.featureMask, .maskBit(3)),
-        toggle(.flipVertical, "Flip vertically", .image, Insta360.featureMask, .maskBit(12)),
+        toggle(.hdr, "HDR", .image, Insta360.featureMask, .maskBit(2), defaultValue: .bool(false)),
+        toggle(.mirror, "Mirror", .image, Insta360.featureMask, .maskBit(3), defaultValue: .bool(false)),
+        toggle(
+            .flipVertical, "Flip vertically", .image, Insta360.featureMask, .maskBit(12), defaultValue: .bool(false)),
         choice(
             .filter, "Filter", .image, Insta360.Selector(.secondary, 0x16),
             [
                 (0, "none", "None"), (3, "portrait", "Portrait"), (4, "daylight", "Daylight"),
                 (5, "vintage1", "Vintage 1"), (6, "vintage2", "Vintage 2"), (7, "neon", "Neon"), (8, "clear", "Clear"),
-            ]
+            ],
+            defaultValue: .choice("none")
         ),
         choice(
             .compositionStyle, "Auto framing composition", .mode, Insta360.Selector(.primary, 0x13),
             [(1, "head", "Head"), (2, "half-body", "Half body"), (3, "whole-body", "Whole body")],
             stage: .image
         ),
-        choice(
-            .trackSpeed, "Auto framing speed", .mode, Insta360.Selector(.primary, 0x12),
-            [(0, "fast", "Fast"), (1, "normal", "Normal"), (2, "slow", "Slow")],
-            stage: .image
-        ),
-        toggle(.muteInPrivacy, "Mute microphone in privacy mode", .audio, Insta360.featureMask, .maskBit(11)),
         toggle(.hostMicVolume, "Let the Mac set microphone volume", .audio, Insta360.featureMask, .maskBit(15)),
     ]
 }

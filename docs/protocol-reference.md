@@ -129,13 +129,13 @@ Feature mask, primary `0x1b`, `uint16`. Read it, change one bit and write it bac
 | 13 | Low resolution |
 | 15 | Host adjusts mic volume |
 
-The 2C Pro refuses bit 11: it reads back 0 after a write of 1. Bits 2, 3, 12 and 15 write and read back.
+The 2C Pro refuses bit 11: it reads back 0 after a write of 1, so LinkBar does not offer it. Bits 2, 3, 12 and 15 write and read back. Bit 15 is confirmed on the 2C Pro.
 
 Single-byte choices:
 
 - Filter, secondary `0x16`: 0 none, 3 portrait, 4 daylight, 5 vintage 1, 6 vintage 2, 7 neon, 8 clear.
 - Composition style, primary `0x13`: 1 head, 2 half body, 3 whole body. It writes and reads back while idle. Head is confirmed by eye on firmware v0.3.5.8. LinkBar sets head when the user switches auto framing on.
-- Track speed, primary `0x12`: 0 fast, 1 normal, 2 slow.
+- Track speed, primary `0x12`: 0 fast, 1 normal, 2 slow. Writes read back but made no visible difference on the 2C Pro, so LinkBar leaves it at the camera's default.
 
 Not in the camera: background blur, bokeh, background replacement, green screen, beauty and 3D LUTs. In Link Controller 2.2.5 these belong to `VirtualCameraController` and run in the camera extension on the Mac (segmentation models, Metal blur, `neural_lut`). `MacUVCCameraExtendController` has no command for them.
 

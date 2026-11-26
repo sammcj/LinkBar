@@ -21,10 +21,16 @@ final class AppModel {
     private(set) var isStreaming: Bool?
     private(set) var presets: [Preset] = []
     private(set) var preferences = Preferences()
-    /// The preview captures video only while the popover is on screen.
+    /// The popover's preview captures video only while the popover is on screen.
     private(set) var isPopoverOpen = false
     /// A pinned popover stays open when the user clicks elsewhere. Not saved: it is a choice for now.
     var isPinned = false
+    /// The preview has a window of its own. The popover then shows none and stays pinned, so the user can
+    /// move between the two.
+    private(set) var isPreviewDetached = false
+    /// Where on screen the detached preview grows from.
+    @ObservationIgnored private(set) var previewOrigin: CGRect?
+    @ObservationIgnored private var pinnedBeforeDetach = false
     /// Set while a system prompt the popover asked for is up, so answering it does not close the popover.
     var holdsOpen = false
     var page = PopoverPage.main
@@ -141,6 +147,8 @@ final class AppModel {
     }
 
     private func disconnect() {
+        // The detached preview outlives the popover's, so it cannot be left to stop the capture.
+        preview.stop()
         streamTask?.cancel()
         streamTask = nil
         reconcileTask?.cancel()
@@ -176,7 +184,22 @@ final class AppModel {
     func popoverClosed() {
         isPopoverOpen = false
         page = .main
-        preview.stop()
+        if !isPreviewDetached { preview.stop() }
+    }
+
+    func detachPreview(from origin: CGRect?) {
+        guard !isPreviewDetached else { return }
+        previewOrigin = origin
+        pinnedBeforeDetach = isPinned
+        isPinned = true
+        isPreviewDetached = true
+    }
+
+    func previewWindowClosed() {
+        isPreviewDetached = false
+        isPinned = pinnedBeforeDetach
+        // The popover's preview takes the capture back when it is on screen to show it.
+        if !(isPopoverOpen && isConnected && preferences.showPreview) { preview.stop() }
     }
 
     // MARK: Writing
@@ -204,6 +227,11 @@ final class AppModel {
         // the one before it.
         sticky.merge(settings.filtered(to: preferences.stickyGroups, using: controls)) { _, new in new }
         drain()
+    }
+
+    /// What a reset puts back for a group. Empty when the camera already holds every default.
+    func resetSettings(for group: ControlCategory) -> CameraSettings {
+        visibleControls(in: group).resetSettings(from: live)
     }
 
     /// Moves the view by a fraction of the frame.
@@ -332,7 +360,8 @@ final class AppModel {
     // MARK: Presets and preferences
 
     func applyPreset(_ preset: Preset) {
-        apply(preset.settings)
+        // A preset saved by an older version can name a control that has since been removed.
+        apply(preset.settings.filter { descriptor($0.key) != nil })
     }
 
     func savePreset(named name: String, groups: Set<ControlCategory>) async {

@@ -1,0 +1,20 @@
+// Gated update service (RELEASING.md). Deploy with `make deploy-worker`.
+{
+  "name": "linkbar-updates",
+  "main": "src/index.js",
+  "compatibility_date": "2026-11-04",
+  "workers_dev": false,
+  // A hostname two levels deep is outside Universal SSL. The custom domain gets its own certificate.
+  "routes": [{ "pattern": "linkbar.updates.smcleod.net", "custom_domain": true }],
+  // From `node_modules/.bin/wrangler kv namespace create LINKBAR_BETA_TOKENS`. KV namespace ids are not secret.
+  // All zeros until the namespace exists. `make deploy-worker` refuses to deploy with it.
+  "kv_namespaces": [{ "binding": "BETA_TOKENS", "id": "23d5634d65384b448bd8f1a2d29609f5" }],
+  "r2_buckets": [{ "binding": "UPDATES", "bucket_name": "linkbar-updates" }],
+  // Counted per Cloudflare location. namespace_id is unique per account, and other Workers there hold 1001 to 3002.
+  "ratelimits": [
+    // Feed checks per registered token.
+    { "name": "TOKEN_LIMITER", "namespace_id": "4001", "simple": { "limit": 2, "period": 60 } },
+    // Every request per client IP, before the token lookup. One update is about three requests.
+    { "name": "IP_LIMITER", "namespace_id": "4002", "simple": { "limit": 20, "period": 60 } },
+  ],
+}

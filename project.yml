@@ -1,0 +1,86 @@
+# XcodeGen spec for the app target. The generated project is git-ignored. Build with `make app`.
+name: LinkBar
+options:
+  deploymentTarget:
+    macOS: "27.0"
+  createIntermediateGroups: true
+  generateEmptyDirectories: false
+packages:
+  LinkBarPackage:
+    path: .
+targets:
+  LinkBar:
+    type: application
+    platform: macOS
+    sources:
+      - path: App
+        excludes:
+          - "*.entitlements"
+    dependencies:
+      - package: LinkBarPackage
+        product: CameraKit
+      - package: LinkBarPackage
+        product: CameraDrivers
+      - package: LinkBarPackage
+        product: LinkBarUpdater
+    settings:
+      base:
+        PRODUCT_NAME: LinkBar
+        PRODUCT_BUNDLE_IDENTIFIER: net.smcleod.linkbar
+        MARKETING_VERSION: "0.0.0"
+        CURRENT_PROJECT_VERSION: "1"
+        SWIFT_VERSION: "6.0"
+        SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
+        SWIFT_APPROACHABLE_CONCURRENCY: YES
+        SWIFT_STRICT_CONCURRENCY: complete
+        ARCHS: arm64
+        ENABLE_HARDENED_RUNTIME: YES
+        CODE_SIGN_STYLE: Manual
+        CODE_SIGN_IDENTITY: "-"
+        CODE_SIGN_ENTITLEMENTS: App/LinkBar.entitlements
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_LSUIElement: YES
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.utilities
+        INFOPLIST_KEY_NSCameraUsageDescription: LinkBar shows a live preview so you can check framing while you adjust the camera.
+        INFOPLIST_KEY_NSHumanReadableCopyright: ""
+  # Renders the popover and the settings window to PNG files. Run it with `make snapshot`.
+  LinkBarSnapshot:
+    type: tool
+    platform: macOS
+    sources:
+      - path: App
+        excludes:
+          - "*.entitlements"
+          - LinkBarApp.swift
+      - path: Snapshot
+    dependencies:
+      - package: LinkBarPackage
+        product: CameraKit
+      - package: LinkBarPackage
+        product: CameraDrivers
+      - package: LinkBarPackage
+        product: LinkBarUpdater
+    settings:
+      base:
+        PRODUCT_NAME: LinkBarSnapshot
+        # The shared views link Sparkle, which the build leaves beside the tool.
+        LD_RUNPATH_SEARCH_PATHS: "@executable_path"
+        PRODUCT_BUNDLE_IDENTIFIER: net.smcleod.linkbar.snapshot
+        SWIFT_VERSION: "6.0"
+        SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
+        SWIFT_APPROACHABLE_CONCURRENCY: YES
+        SWIFT_STRICT_CONCURRENCY: complete
+        ARCHS: arm64
+        CODE_SIGN_STYLE: Manual
+        CODE_SIGN_IDENTITY: "-"
+schemes:
+  LinkBar:
+    build:
+      targets:
+        LinkBar: all
+    run:
+      config: Debug
+  LinkBarSnapshot:
+    build:
+      targets:
+        LinkBarSnapshot: all

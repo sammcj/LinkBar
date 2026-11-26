@@ -1,0 +1,62 @@
+import Foundation
+import Testing
+
+@testable import CameraKit
+
+@Suite struct ControlModelTests {
+    @Test func settingsEncodeAsPlainJSON() throws {
+        let settings: CameraSettings = [
+            .zoom: .number(1.5), .mode: .choice("auto-framing"), .audioMute: .bool(true),
+            .framingCentre: .point(x: 0.25, y: -0.5),
+        ]
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        let json = String(decoding: try encoder.encode(settings), as: UTF8.self)
+        #expect(
+            json == #"{"audio.mute":true,"framing.centre":{"x":0.25,"y":-0.5},"mode":"auto-framing","zoom":1.5}"#)
+        #expect(try JSONDecoder().decode(CameraSettings.self, from: Data(json.utf8)) == settings)
+    }
+
+    @Test func rangeValuesAreClampedAndSnapped() throws {
+        let zoom = ControlDescriptor(
+            id: .zoom, title: "Zoom", group: .framing, kind: .range(min: 1, max: 4, step: 0.5), stage: .zoom)
+        #expect(try zoom.validate(.number(9)) == .number(4))
+        #expect(try zoom.validate(.number(0)) == .number(1))
+        #expect(try zoom.validate(.number(2.3)) == .number(2.5))
+        #expect(throws: CameraError.self) { try zoom.validate(.bool(true)) }
+        #expect(throws: CameraError.self) { try zoom.validate(.number(.nan)) }
+    }
+
+    @Test func commandLineTextParsesByKind() throws {
+        let toggle = ControlDescriptor(id: .audioMute, title: "Mute", group: .audio, kind: .toggle, stage: .audio)
+        #expect(try toggle.parse("on") == .bool(true))
+        #expect(try toggle.parse("false") == .bool(false))
+        #expect(throws: CameraError.self) { try toggle.parse("maybe") }
+
+        let point = ControlDescriptor(
+            id: .framingCentre, title: "Framing", group: .framing, kind: .point, stage: .framing)
+        #expect(try point.parse("0.2, -3") == .point(x: 0.2, y: -1))
+
+        let mode = ControlDescriptor(
+            id: .mode, title: "Mode", group: .mode,
+            kind: .choice([ControlOption("normal", "Normal"), ControlOption("whiteboard", "Whiteboard")]), stage: .mode)
+        #expect(try mode.parse("whiteboard") == .choice("whiteboard"))
+        #expect(throws: CameraError.self) { try mode.parse("disco") }
+    }
+
+    @Test func valuesPrintForTheCommandLine() {
+        #expect(ControlValue.number(1.5).description == "1.5")
+        #expect(ControlValue.number(4000).description == "4000")
+        #expect(ControlValue.bool(false).description == "off")
+        #expect(ControlValue.point(x: 0.1, y: -0.25).description == "0.1,-0.25")
+    }
+
+    @Test func littleEndianIntegersRoundTrip() {
+        #expect(ByteCodec.signed([0xba, 0xff]) == -70)
+        #expect(ByteCodec.unsigned([0x90, 0x01]) == 400)
+        #expect(ByteCodec.bytes(-29_491_200, count: 4) == [0x00, 0x00, 0x3e, 0xfe])
+        #expect(ByteCodec.bytes(hex: "0x1a 0e,00") == [0x1a, 0x0e, 0x00])
+        #expect(ByteCodec.bytes(hex: "zz") == nil)
+        #expect(ByteCodec.hex([0, 255, 16]) == "00 ff 10")
+    }
+}

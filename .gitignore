@@ -1,0 +1,14 @@
+.build/
+build/
+dist/
+*.xcodeproj
+.swiftpm/
+DerivedData/
+.DS_Store
+*.dmg
+*.zip
+# Scans hold the camera's serial number.
+scan*.json
+.env
+node_modules/
+.wrangler/

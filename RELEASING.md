@@ -32,7 +32,7 @@ curl -s -o /dev/null -w '%{http_code}\n' https://linkbar.updates.smcleod.net/app
 
 ## Release
 
-Raise the version in `Sources/CameraKit/Version.swift`, commit, then:
+Run `make stamp-version` to set the CalVer (`YYYY.M.COMMITS`) in `Sources/CameraKit/Version.swift` and stamp CHANGELOG.md, commit, then:
 
 ```bash
 make release

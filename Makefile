@@ -60,7 +60,7 @@ API_KEY_STORED = $(eval API_KEY_STORED := $(shell security find-generic-password
 NOTARY_ENV = APPLE_API_ISSUER="$(RELEASE_API_ISSUER)" APPLE_API_KEY="$(RELEASE_API_KEY)" \
 	APPLE_API_KEY_PATH="$(RELEASE_API_KEY_PATH)" KEYCHAIN_SERVICE="$(KEYCHAIN_SERVICE)"
 
-.PHONY: help lint format test build cli app run snapshot icon install release clean _release-preflight \
+.PHONY: help lint format test build cli app run snapshot icon install stamp-version release clean _release-preflight \
 	setup-signing setup-release-keychain setup-update-key deploy-worker publish _worker-deps
 
 help: ## List targets
@@ -195,6 +195,14 @@ _release-preflight:
 		echo "ERROR: the Keychain's Sparkle key for account '$(SPARKLE_ACCOUNT)' does not match SPARKLE_PUBLIC_ED_KEY." >&2; exit 1; }
 	@[ -n "$(NO_PUBLISH)$(NO_TAG)" ] || { $(MAKE) --no-print-directory _worker-deps \
 		&& UPDATES_ORIGIN="$(UPDATES_ORIGIN)" scripts/publish-update.sh --check; }
+
+stamp-version: ## Set the CalVer (YYYY.M.COMMITS) in Version.swift and CHANGELOG.md; V=X.Y.Z overrides
+	@v="$(V)"; [ -n "$$v" ] || v=$$(uv run scripts/version.py version); \
+	[[ "$$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+$$ ]] || { echo "ERROR: version '$$v' is not X.Y.Z" >&2; exit 1; }; \
+	uv run scripts/version.py stamp --version "$$v" \
+		&& sed -i.bak "s/static let current = \".*\"/static let current = \"$$v\"/" Sources/CameraKit/Version.swift \
+		&& rm Sources/CameraKit/Version.swift.bak \
+		&& echo "Version $$v: commit, then make release"
 
 release: _release-preflight lint test ## Sign, notarise, tag and publish a DMG (NO_PUBLISH=1 skips the upload, NO_TAG=1 the tag too)
 	@$(MAKE) --no-print-directory app CONFIGURATION=Release FEED_URL="$(RELEASE_FEED_URL)" \

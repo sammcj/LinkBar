@@ -1,0 +1,20 @@
+# Changelog
+
+<!-- AI agents: add entries under the ## [Unreleased] header. Do NOT add version numbers or dates; `make stamp-version` adds them at release. Do NOT duplicate headings. The ## Known Bugs section must always stay pinned above ## [Unreleased]. Group entries under ### Added, ### Changed, ### Fixed, or ### Removed. Log only changes a reader would care about - new capability, changed or breaking behaviour, removals, real fixes. Skip cosmetic and housekeeping edits (wording, formatting, typos, refactors with no behaviour change, test-only churn); git history covers those. Combine or update items refined within the same session. Keep each entry to one terse line saying what changed - aim under 15 words. Write more only when the change is genuinely complex and the reasoning cannot be recovered from the code or git history. If the file exceeds 2000 lines, truncate the oldest releases. -->
+
+## Known Bugs
+
+## [Unreleased]
+
+### Added
+
+- Preview opens in its own resizable window that remembers its size
+- Reset button on the image page puts image settings back to defaults
+
+### Changed
+
+- "Let the Mac set microphone volume" is no longer experimental
+
+### Removed
+
+- Auto framing speed and "mute microphone in privacy mode", which had no effect on the 2C Pro

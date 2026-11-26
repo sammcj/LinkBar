@@ -6,6 +6,8 @@
 
 ## [Unreleased]
 
+## [2026.11.5] - 2026-11-27
+
 ### Added
 
 - Preview opens in its own resizable window that remembers its size

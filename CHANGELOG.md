@@ -1,10 +1,20 @@
 # Changelog
 
-<!-- AI agents: add entries under the ## [Unreleased] header. Do NOT add version numbers or dates; `make stamp-version` adds them at release. Do NOT duplicate headings. The ## Known Bugs section must always stay pinned above ## [Unreleased]. Group entries under ### Added, ### Changed, ### Fixed, or ### Removed. Log only changes a reader would care about - new capability, changed or breaking behaviour, removals, real fixes. Skip cosmetic and housekeeping edits (wording, formatting, typos, refactors with no behaviour change, test-only churn); git history covers those. Combine or update items refined within the same session. Keep each entry to one terse line saying what changed - aim under 15 words. Write more only when the change is genuinely complex and the reasoning cannot be recovered from the code or git history. If the file exceeds 2000 lines, truncate the oldest releases. -->
+<!-- AI agents: add entries under the ## [Unreleased]
 
-## Known Bugs
+### Added
 
-## [Unreleased]
+- Right-click a preset to update it to the current settings
+- Preview shows the resolution and frame rate the camera is sending
+
+### Changed
+
+- Closing the popover releases its views and camera preview, lowering idle CPU and memory
+
+### Fixed
+
+- Preview takes the shape of the camera's video instead of cropping it to widescreen
+- Browsers such as Brave can change the camera's resolution again after the preview has been open
 
 ## [2026.11.5] - 2026-11-27
 

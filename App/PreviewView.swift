@@ -24,7 +24,7 @@ struct PreviewPane: View {
                 .foregroundStyle(.white.opacity(0.25))
             switch access {
             case .authorized:
-                PreviewLayerView(videoLayer: model.preview.videoLayer, anchor: anchor)
+                PreviewLayerView(videoLayer: model.preview?.videoLayer, anchor: anchor)
             case .notDetermined:
                 prompt("See what the camera sees while you adjust it.", action: "Show preview") {
                     Task {
@@ -46,22 +46,19 @@ struct PreviewPane: View {
         .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: corner, style: .continuous).strokeBorder(Theme.hairline))
         .overlay(alignment: .topTrailing) {
-            if !isDetached, access == .authorized {
-                Button {
-                    model.detachPreview(from: anchor.screenFrame)
-                } label: {
-                    Image(systemName: "arrow.up.left.and.arrow.down.right")
-                        .font(.system(size: 10, weight: .bold))
+            HStack(spacing: 6) {
+                if let video = model.previewVideo {
+                    Text(video.title)
+                        .font(.system(size: 10, weight: .semibold).monospacedDigit())
                         .foregroundStyle(.white)
-                        .frame(width: 22, height: 22)
-                        .background(.black.opacity(isHovering ? 0.6 : 0.35), in: Circle())
-                        .contentShape(Circle())
+                        .padding(.horizontal, 7)
+                        .frame(height: 22)
+                        .background(.black.opacity(0.35), in: Capsule())
+                        .help("The format the camera is sending. The apps using it chose it, never LinkBar.")
                 }
-                .buttonStyle(.plain)
-                .padding(6)
-                .help("Open the preview in its own window")
-                .accessibilityLabel("Open larger preview")
+                if !isDetached, access == .authorized { detachButton }
             }
+            .padding(isDetached ? 10 : 6)
         }
         .onHover { isHovering = $0 }
         // Starting is all this does. The model stops the capture when the last preview goes off screen.
@@ -70,12 +67,28 @@ struct PreviewPane: View {
             guard !model.isReadOnly, access == .authorized, isOnScreen, let device = model.selected else {
                 return
             }
-            model.preview.start(device)
+            model.startPreview(device)
         }
         .onDisappear {
             // Detaching moves the video to the other window, which keeps the capture running.
-            if !isDetached, !model.isPreviewDetached { model.preview.stop() }
+            if !isDetached, !model.isPreviewDetached { model.stopPreview() }
         }
+    }
+
+    private var detachButton: some View {
+        Button {
+            model.detachPreview(from: anchor.screenFrame)
+        } label: {
+            Image(systemName: "arrow.up.left.and.arrow.down.right")
+                .font(.system(size: 10, weight: .bold))
+                .foregroundStyle(.white)
+                .frame(width: 22, height: 22)
+                .background(.black.opacity(isHovering ? 0.6 : 0.35), in: Circle())
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .help("Open the preview in its own window")
+        .accessibilityLabel("Open larger preview")
     }
 
     private func prompt(_ message: String, action: String, perform: @escaping () -> Void) -> some View {
@@ -107,43 +120,46 @@ nonisolated final class PreviewCapture: @unchecked Sendable {
     /// The one video layer. The popover and the detached window pass it between them, so it keeps its
     /// connection to the session. A layer made for a session that is already running gets no picture.
     let videoLayer: AVCaptureVideoPreviewLayer
+    /// Told the camera's format, first and whenever another app changes it.
+    private let onFormat: @Sendable (VideoFormat) -> Void
+    /// Touched only on the queue.
+    private var formatObservations: [NSKeyValueObservation] = []
 
-    init() {
+    init(onFormat: @escaping @Sendable (VideoFormat) -> Void) {
+        self.onFormat = onFormat
         videoLayer = AVCaptureVideoPreviewLayer(session: session)
-        // The panes are 16:9 like the camera's video, so filling them crops nothing in the usual formats.
-        videoLayer.videoGravity = .resizeAspectFill
+        // The panes take the video's shape. Bars show only for the moment a change of format takes to reach them,
+        // and a crop would hide what framing is judged on.
+        videoLayer.videoGravity = .resizeAspect
     }
-    private let queue = DispatchQueue(label: "linkbar.preview")
+    /// Shared by every capture, so a new one cannot start before the one it replaces has let go of the camera.
+    private static let queue = DispatchQueue(label: "linkbar.preview")
     private let log = Logger(subsystem: "LinkBar", category: "preview")
 
+    /// Starts the preview in whatever format the camera is already sending.
     func start(_ device: USBDeviceInfo) {
-        queue.async { [session, log] in
-            let cameras = AVCaptureDevice.DiscoverySession(
-                deviceTypes: [.external], mediaType: .video, position: .unspecified
-            ).devices
-            guard
-                let camera = CameraIdentity.bestMatch(
-                    for: device, in: cameras, uniqueID: \.uniqueID, modelID: \.modelID),
-                let input = try? AVCaptureDeviceInput(device: camera)
-            else { return }
+        Self.queue.async { [self] in
+            guard let camera = CaptureFormats.camera(for: device) else { return }
             // A second preview on screen, such as the detached window, shares the session already running.
             let current = session.inputs.compactMap { ($0 as? AVCaptureDeviceInput)?.device.uniqueID }
             if session.isRunning, current == [camera.uniqueID] { return }
-            // A camera sends one video format to every app using it. A session left to choose picks its own,
-            // and the change stops the picture in a call for seconds. With the device locked, the session
-            // takes the format already in use.
+            guard let input = try? AVCaptureDeviceInput(device: camera) else { return }
+            // No configuration lock. Setting the format, even to the one it already has, holds Chrome-based
+            // browsers at that format until LinkBar quits. A session left unlocked keeps the camera's format.
             let before = camera.activeFormat
-            let locked = (try? camera.lockForConfiguration()) != nil
+            let report = { [onFormat] (camera: AVCaptureDevice) in onFormat(CaptureFormats.current(of: camera)) }
+            formatObservations = [
+                camera.observe(\.activeFormat, options: [.initial]) { camera, _ in report(camera) },
+                camera.observe(\.activeVideoMinFrameDuration) { camera, _ in report(camera) },
+            ]
             session.beginConfiguration()
             session.inputs.forEach(session.removeInput)
             if session.canAddInput(input) { session.addInput(input) }
             session.commitConfiguration()
-            if locked { camera.activeFormat = before }
-            if !session.isRunning { session.startRunning() }
-            if locked { camera.unlockForConfiguration() }
+            if !session.inputs.isEmpty { session.startRunning() }
             let (was, now) = (Self.describe(before), Self.describe(camera.activeFormat))
             log.info(
-                "Preview started. Format before \(was, privacy: .public), after \(now, privacy: .public), locked \(locked)"
+                "Preview started. Format before \(was, privacy: .public), after \(now, privacy: .public)"
             )
         }
     }
@@ -155,7 +171,8 @@ nonisolated final class PreviewCapture: @unchecked Sendable {
     }
 
     func stop() {
-        queue.async { [session] in
+        Self.queue.async { [self] in
+            formatObservations = []
             if session.isRunning { session.stopRunning() }
             session.inputs.forEach(session.removeInput)
         }
@@ -173,23 +190,23 @@ final class ScreenAnchor {
 }
 
 private struct PreviewLayerView: NSViewRepresentable {
-    let videoLayer: AVCaptureVideoPreviewLayer
+    /// Nil while no capture is running.
+    let videoLayer: AVCaptureVideoPreviewLayer?
     let anchor: ScreenAnchor
 
     func makeNSView(context: Context) -> VideoHostView {
         let view = VideoHostView()
         anchor.view = view
-        // Taking the layer moves it out of the pane that had it.
-        view.layer?.addSublayer(videoLayer)
-        view.fitVideo()
+        view.show(videoLayer)
         return view
     }
 
-    func updateNSView(_ view: VideoHostView, context: Context) {}
+    func updateNSView(_ view: VideoHostView, context: Context) {
+        view.show(videoLayer)
+    }
 
     static func dismantleNSView(_ view: VideoHostView, coordinator: ()) {
-        // The other pane may have taken the layer already.
-        if let videoLayer = view.layer?.sublayers?.first { videoLayer.removeFromSuperlayer() }
+        view.show(nil)
     }
 }
 
@@ -202,6 +219,19 @@ final class VideoHostView: NSView {
     }
 
     required init?(coder: NSCoder) { nil }
+
+    private weak var shown: CALayer?
+
+    /// Acts only when the capture changes. The detached window may hold the layer by then, and an unrelated
+    /// update here must not take it back.
+    func show(_ videoLayer: CALayer?) {
+        guard videoLayer !== shown else { return }
+        if let shown, shown.superlayer === layer { shown.removeFromSuperlayer() }
+        shown = videoLayer
+        // Taking the layer moves it out of the pane that had it.
+        if let videoLayer { layer?.addSublayer(videoLayer) }
+        fitVideo()
+    }
 
     override func setFrameSize(_ newSize: NSSize) {
         super.setFrameSize(newSize)

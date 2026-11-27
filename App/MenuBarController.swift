@@ -8,6 +8,7 @@ final class MenuBarController: NSObject, NSWindowDelegate {
     private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     private let panel = PopoverPanel()
     private var host: NSView?
+    private let showSettings: () -> Void
     private var outsideClicks: Any?
     private var closedAt: TimeInterval = 0
     /// Where the window hangs from. Its content changes height, and the top edge must not move when it does.
@@ -20,6 +21,7 @@ final class MenuBarController: NSObject, NSWindowDelegate {
 
     init(model: AppModel, showSettings: @escaping () -> Void) {
         self.model = model
+        self.showSettings = showSettings
         super.init()
 
         statusItem.button?.image = MenuBarIcon.image(streaming: false)
@@ -27,12 +29,6 @@ final class MenuBarController: NSObject, NSWindowDelegate {
         statusItem.button?.target = self
         statusItem.button?.action = #selector(toggle)
 
-        let content = PopoverContent.make(model: model, showSettings: ShowSettingsAction(perform: showSettings)) {
-            [weak self] in self?.resize(to: $0)
-        }
-        host = content.host
-        let backing = content.backing
-        panel.contentView = backing
         panel.delegate = self
         panel.onEscape = { [weak self] in self?.close() }
 
@@ -58,6 +54,7 @@ final class MenuBarController: NSObject, NSWindowDelegate {
 
     private func show() {
         model.popoverOpened()
+        if host == nil { buildContent() }
         placeUnderIcon()
         panel.makeKeyAndOrderFront(nil)
         // Clicks in other apps. Losing focus covers most of them. This catches the rest.
@@ -71,9 +68,24 @@ final class MenuBarController: NSObject, NSWindowDelegate {
         guard panel.isVisible else { return }
         panel.orderOut(nil)
         model.popoverClosed()
+        // A closed window keeps no view tree, as a live one still takes part in every AppKit update cycle.
+        // Released a turn later, as the close can come from inside one of the tree's own button actions.
+        DispatchQueue.main.async { [weak self] in
+            guard let self, !panel.isVisible else { return }
+            panel.contentView = nil
+            host = nil
+        }
         closedAt = ProcessInfo.processInfo.systemUptime
         if let outsideClicks { NSEvent.removeMonitor(outsideClicks) }
         outsideClicks = nil
+    }
+
+    private func buildContent() {
+        let content = PopoverContent.make(model: model, showSettings: ShowSettingsAction(perform: showSettings)) {
+            [weak self] in self?.resize(to: $0)
+        }
+        host = content.host
+        panel.contentView = content.backing
     }
 
     private func closeUnlessPinned() {

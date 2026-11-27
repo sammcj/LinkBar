@@ -7,9 +7,10 @@ final class PreviewWindowController: NSObject, NSWindowDelegate {
     private let model: AppModel
     private var window: NSWindow?
     private var updates: Task<Void, Never>?
+    private var shapeUpdates: Task<Void, Never>?
 
-    private static let defaultContentSize = NSSize(width: 960, height: 540)
-    private static let minimumContentSize = NSSize(width: 320, height: 180)
+    private static let defaultWidth: CGFloat = 960
+    private static let minimumWidth: CGFloat = 320
 
     init(model: AppModel) {
         self.model = model
@@ -19,6 +20,23 @@ final class PreviewWindowController: NSObject, NSWindowDelegate {
                 self?.show()
             }
         }
+        shapeUpdates = Task { [weak self, model] in
+            for await aspect in Observations({ model.previewAspect }) { self?.fit(aspect) }
+        }
+    }
+
+    /// Takes the video's shape, keeping the window's width and top edge.
+    private func fit(_ aspect: Double) {
+        guard let window else { return }
+        window.contentAspectRatio = NSSize(width: aspect, height: 1)
+        window.contentMinSize = NSSize(width: Self.minimumWidth, height: (Self.minimumWidth / aspect).rounded())
+        // Full screen has its own layout. The ratio set above applies once the window leaves it.
+        guard !window.styleMask.contains(.fullScreen) else { return }
+        let content = window.contentRect(forFrameRect: window.frame)
+        let height = (content.width / aspect).rounded()
+        guard abs(height - content.height) >= 1 else { return }
+        let fitted = NSRect(x: content.minX, y: content.maxY - height, width: content.width, height: height)
+        window.setFrame(window.frameRect(forContentRect: fitted), display: true)
     }
 
     private func show() {
@@ -40,7 +58,8 @@ final class PreviewWindowController: NSObject, NSWindowDelegate {
 
     private func makeWindow() -> NSWindow {
         let window = NSWindow(
-            contentRect: NSRect(origin: .zero, size: Self.defaultContentSize),
+            contentRect: NSRect(
+                origin: .zero, size: NSSize(width: Self.defaultWidth, height: Self.defaultWidth / model.previewAspect)),
             styleMask: [.titled, .closable, .resizable, .fullSizeContentView],
             backing: .buffered, defer: false)
         window.title = "LinkBar Preview"
@@ -51,8 +70,6 @@ final class PreviewWindowController: NSObject, NSWindowDelegate {
         // again. It floats instead, and has no minimise button.
         window.level = .floating
         window.backgroundColor = .black
-        window.contentAspectRatio = NSSize(width: 16, height: 9)
-        window.contentMinSize = Self.minimumContentSize
         window.collectionBehavior = [.fullScreenPrimary]
         window.isReleasedWhenClosed = false
         window.delegate = self
@@ -60,6 +77,8 @@ final class PreviewWindowController: NSObject, NSWindowDelegate {
         window.center()
         // Puts back the frame saved under this name, if there is one, and saves every change from now on.
         window.setFrameAutosaveName("PreviewWindow")
+        self.window = window
+        fit(model.previewAspect)
         return window
     }
 

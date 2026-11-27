@@ -34,7 +34,16 @@ final class AppModel {
     /// Set while a system prompt the popover asked for is up, so answering it does not close the popover.
     var holdsOpen = false
     var page = PopoverPage.main
-    @ObservationIgnored let preview = PreviewCapture()
+    /// Made when a preview starts and released when the last one stops, so a closed popover holds no capture
+    /// session or video layer.
+    private(set) var preview: PreviewCapture?
+    /// What the camera is sending while a preview runs.
+    private(set) var previewVideo: VideoFormat?
+    /// Counts captures, so a report from one already stopped is ignored.
+    @ObservationIgnored private var previewGeneration = 0
+    /// Width over height of the camera's video. The preview panes take this shape, and keep it after the preview
+    /// stops.
+    private(set) var previewAspect = 16.0 / 9
     /// Does nothing in a build without an update feed, which is every build but a release.
     @ObservationIgnored let updater = LinkBarUpdater(tokens: KeychainUpdateTokenStore())
     /// Shown in place of the saved accent. The snapshot tool sets it to picture the other colours.
@@ -148,7 +157,7 @@ final class AppModel {
 
     private func disconnect() {
         // The detached preview outlives the popover's, so it cannot be left to stop the capture.
-        preview.stop()
+        stopPreview()
         streamTask?.cancel()
         streamTask = nil
         reconcileTask?.cancel()
@@ -184,7 +193,7 @@ final class AppModel {
     func popoverClosed() {
         isPopoverOpen = false
         page = .main
-        if !isPreviewDetached { preview.stop() }
+        if !isPreviewDetached { stopPreview() }
     }
 
     func detachPreview(from origin: CGRect?) {
@@ -199,7 +208,33 @@ final class AppModel {
         isPreviewDetached = false
         isPinned = pinnedBeforeDetach
         // The popover's preview takes the capture back when it is on screen to show it.
-        if !(isPopoverOpen && isConnected && preferences.showPreview) { preview.stop() }
+        if !(isPopoverOpen && isConnected && preferences.showPreview) { stopPreview() }
+    }
+
+    /// The popover and the detached window share one capture, so starting from the second joins the first.
+    func startPreview(_ device: USBDeviceInfo) {
+        if preview == nil {
+            previewGeneration += 1
+            let generation = previewGeneration
+            preview = PreviewCapture { [weak self] video in
+                // In order, and only from the capture still in use. A stopped one can report once more.
+                DispatchQueue.main.async {
+                    MainActor.assumeIsolated {
+                        guard let self, self.previewGeneration == generation else { return }
+                        self.previewVideo = video
+                        if let aspect = video.aspect { self.previewAspect = aspect }
+                    }
+                }
+            }
+        }
+        preview?.start(device)
+    }
+
+    func stopPreview() {
+        preview?.stop()
+        preview = nil
+        previewVideo = nil
+        previewGeneration += 1
     }
 
     // MARK: Writing
@@ -364,12 +399,22 @@ final class AppModel {
         apply(preset.settings.filter { descriptor($0.key) != nil })
     }
 
-    func savePreset(named name: String, groups: Set<ControlCategory>) async {
+    func savePreset(named name: String, groups: Set<ControlCategory>, includeExperimental: Bool? = nil) async {
         guard let controller, let key = info?.storageKey else { return }
         let settings = await controller.presetSettings(
-            groups: groups, includeExperimental: preferences.showExperimental)
+            groups: groups, includeExperimental: includeExperimental ?? preferences.showExperimental)
         guard !settings.isEmpty else { return }
         updateStore { $0[camera: key].savePreset(named: name, settings: settings) }
+    }
+
+    /// Saves the camera's current values over a preset, for the same groups it was first saved with.
+    func updatePreset(_ preset: Preset) async {
+        let groups = Set(preset.settings.keys.compactMap { descriptor($0)?.group })
+        guard !groups.isEmpty else { return }
+        // Experimental controls the preset holds stay in it while they are hidden.
+        let experimental = preset.settings.keys.contains { descriptor($0)?.experimental == true }
+        await savePreset(
+            named: preset.name, groups: groups, includeExperimental: preferences.showExperimental || experimental)
     }
 
     func deletePreset(_ preset: Preset) {

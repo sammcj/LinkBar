@@ -7,15 +7,17 @@ enum PopoverLayout {
     static let width: CGFloat = 340
     static let padding: CGFloat = 12
     static let contentWidth = width - padding * 2
-    static let previewHeight = (contentWidth * 9 / 16).rounded()
-
-    /// Header, preview, padding and a margin: what a section's page shows besides its rows.
-    private static let pageChrome = 22 + previewHeight + backHeight + padding * 2 + Theme.gap * 3 + 24
     static let backHeight: CGFloat = 30
 
+    static func previewHeight(aspect: Double) -> CGFloat {
+        (contentWidth / aspect).rounded()
+    }
+
     /// How tall a page of rows may be before it scrolls. Only a small screen with many rows gets there.
-    static var pageMaxHeight: CGFloat {
-        max(200, (NSScreen.main?.visibleFrame.height ?? 900) - pageChrome)
+    static func pageMaxHeight(previewAspect: Double) -> CGFloat {
+        // Header, preview, padding and a margin: what a section's page shows besides its rows.
+        let chrome = 22 + previewHeight(aspect: previewAspect) + backHeight + padding * 2 + Theme.gap * 3 + 24
+        return max(200, (NSScreen.main?.visibleFrame.height ?? 900) - chrome)
     }
 }
 
@@ -50,7 +52,7 @@ struct PopoverView: View {
                 // Outside the pages, so the video keeps running while the user moves between them.
                 if model.preferences.showPreview && !model.isPreviewDetached {
                     PreviewPane()
-                        .frame(height: PopoverLayout.previewHeight)
+                        .frame(height: PopoverLayout.previewHeight(aspect: model.previewAspect))
                 }
                 switch model.page {
                 case .main:
@@ -194,6 +196,7 @@ private struct PresetStrip: View {
                     Button(preset.name) { model.applyPreset(preset) }
                         .buttonStyle(ChipStyle())
                         .contextMenu {
+                            Button("Update to Current Settings") { Task { await model.updatePreset(preset) } }
                             Button("Delete", role: .destructive) { model.deletePreset(preset) }
                         }
                 }
@@ -417,7 +420,7 @@ private struct DetailPage: View {
         }
         // As tall as its rows, up to what the screen has room for. A bare scroll view takes all the height
         // it is offered.
-        .frame(maxHeight: PopoverLayout.pageMaxHeight)
+        .frame(maxHeight: PopoverLayout.pageMaxHeight(previewAspect: model.previewAspect))
         .fixedSize(horizontal: false, vertical: true)
         .scrollBounceBehavior(.basedOnSize)
         // The scroll bar, when there is one, sits at the window's edge and not over the controls.

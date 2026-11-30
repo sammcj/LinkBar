@@ -104,6 +104,9 @@ Task {
             model.page = .savePreset
             try snapshot("popover-preset", dark: dark, PopoverView())
             model.page = .main
+            model.popoverOpened(holdingPreview: true)
+            try snapshot("popover-held", dark: dark, PopoverView())
+            model.popoverClosed()
             try snapshot("settings", dark: dark, SettingsView())
         }
     } catch {

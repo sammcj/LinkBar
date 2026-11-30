@@ -28,6 +28,8 @@ final class AppModel {
     private(set) var preferences = Preferences()
     /// The popover's preview captures video only while the popover is on screen.
     private(set) var isPopoverOpen = false
+    /// The popover was opened without its preview. The camera stays off until the user asks for the video.
+    private(set) var isPreviewHeld = false
     /// A pinned popover stays open when the user clicks elsewhere. Not saved: it is a choice for now.
     var isPinned = false
     /// The preview has a window of its own. The popover then shows none and stays pinned, so the user can
@@ -190,20 +192,28 @@ final class AppModel {
         live = snapshot.merging(chosen) { _, chosen in chosen }
     }
 
-    func popoverOpened() {
+    func popoverOpened(holdingPreview: Bool = false) {
         isPopoverOpen = true
+        isPreviewHeld = holdingPreview
         reloadStore()
         Task { await refresh() }
     }
 
+    func releasePreview() {
+        isPreviewHeld = false
+    }
+
     func popoverClosed() {
         isPopoverOpen = false
+        isPreviewHeld = false
         page = .main
         if !isPreviewDetached { stopPreview() }
     }
 
     func detachPreview(from origin: CGRect?) {
         guard !isPreviewDetached else { return }
+        // Asking for the bigger preview is asking for the video.
+        isPreviewHeld = false
         previewOrigin = origin
         pinnedBeforeDetach = isPinned
         isPinned = true

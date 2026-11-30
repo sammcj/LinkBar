@@ -14,6 +14,8 @@ struct PreviewPane: View {
     var isDetached = false
 
     private var isOnScreen: Bool { isDetached ? model.isPreviewDetached : model.isPopoverOpen }
+    /// Only the popover's preview is held. The detached window opens because the user asked for the video.
+    private var isHeld: Bool { !isDetached && model.isPreviewHeld }
     private var corner: CGFloat { isDetached ? 0 : Theme.cardCorner }
 
     var body: some View {
@@ -24,7 +26,11 @@ struct PreviewPane: View {
                 .foregroundStyle(.white.opacity(0.25))
             switch access {
             case .authorized:
-                PreviewLayerView(videoLayer: model.preview?.videoLayer, anchor: anchor)
+                if isHeld {
+                    showButton
+                } else {
+                    PreviewLayerView(videoLayer: model.preview?.videoLayer, anchor: anchor)
+                }
             case .notDetermined:
                 prompt("See what the camera sees while you adjust it.", action: "Show preview") {
                     Task {
@@ -62,9 +68,9 @@ struct PreviewPane: View {
         }
         .onHover { isHovering = $0 }
         // Starting is all this does. The model stops the capture when the last preview goes off screen.
-        .task(id: PreviewTarget(device: model.selected, access: access, isOpen: isOnScreen)) {
+        .task(id: PreviewTarget(device: model.selected, access: access, isOpen: isOnScreen && !isHeld)) {
             // A read-only model belongs to the snapshot tool, which must not open the camera's video.
-            guard !model.isReadOnly, access == .authorized, isOnScreen, let device = model.selected else {
+            guard !model.isReadOnly, access == .authorized, isOnScreen, !isHeld, let device = model.selected else {
                 return
             }
             model.startPreview(device)
@@ -73,6 +79,26 @@ struct PreviewPane: View {
             // Detaching moves the video to the other window, which keeps the capture running.
             if !isDetached, !model.isPreviewDetached { model.stopPreview() }
         }
+    }
+
+    /// Fills the pane, so a click anywhere on it turns the camera on.
+    private var showButton: some View {
+        Button {
+            model.releasePreview()
+        } label: {
+            VStack(spacing: 8) {
+                Image(systemName: "play.fill")
+                    .font(.system(size: 22))
+                Text("Show preview")
+                    .font(Theme.labelStrong)
+            }
+            .foregroundStyle(.white.opacity(0.85))
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(.black)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help("The camera is off. Click to turn it on and show the preview.")
     }
 
     private var detachButton: some View {

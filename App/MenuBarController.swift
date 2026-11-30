@@ -10,6 +10,7 @@ final class MenuBarController: NSObject, NSWindowDelegate {
     private var host: NSView?
     private let showSettings: () -> Void
     private var outsideClicks: Any?
+    private var rightClicks: Any?
     private var closedAt: TimeInterval = 0
     /// Where the window hangs from. Its content changes height, and the top edge must not move when it does.
     private var topLeft = NSPoint.zero
@@ -29,6 +30,14 @@ final class MenuBarController: NSObject, NSWindowDelegate {
         statusItem.button?.target = self
         statusItem.button?.action = #selector(toggle)
 
+        // A right click opens the window with the camera left off. The button's own action is for the left
+        // click only, and stays as it is.
+        rightClicks = NSEvent.addLocalMonitorForEvents(matching: .rightMouseDown) { [weak self] event in
+            guard let self, event.window === statusItem.button?.window else { return event }
+            toggleWindow(holdingPreview: true)
+            return nil
+        }
+
         panel.delegate = self
         panel.onEscape = { [weak self] in self?.close() }
 
@@ -43,17 +52,21 @@ final class MenuBarController: NSObject, NSWindowDelegate {
     }
 
     @objc private func toggle() {
+        toggleWindow(holdingPreview: false)
+    }
+
+    private func toggleWindow(holdingPreview: Bool) {
         if panel.isVisible {
             close()
         } else if ProcessInfo.processInfo.systemUptime - closedAt > 0.25 {
             // A click on the icon can first close the window by taking focus from it. That click must not
             // open it again.
-            show()
+            show(holdingPreview: holdingPreview)
         }
     }
 
-    private func show() {
-        model.popoverOpened()
+    private func show(holdingPreview: Bool) {
+        model.popoverOpened(holdingPreview: holdingPreview)
         if host == nil { buildContent() }
         placeUnderIcon()
         panel.makeKeyAndOrderFront(nil)

@@ -11,6 +11,7 @@
 - Right-click a preset to have it set each time LinkBar launches
 - A preset is highlighted while the camera holds all of its settings
 - `make install` restarts LinkBar if it was running
+- Right-click the menu bar icon to open LinkBar with the camera off until the preview is clicked
 
 ### Changed
 

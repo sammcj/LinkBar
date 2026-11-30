@@ -6,6 +6,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- Opening the preview no longer drops the camera's frame rate to 25 fps
+
 ## [2026.11.7] - 2026-11-27
 
 ### Added

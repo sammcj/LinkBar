@@ -144,9 +144,7 @@ nonisolated final class PreviewCapture: @unchecked Sendable {
             let current = session.inputs.compactMap { ($0 as? AVCaptureDeviceInput)?.device.uniqueID }
             if session.isRunning, current == [camera.uniqueID] { return }
             guard let input = try? AVCaptureDeviceInput(device: camera) else { return }
-            // No configuration lock. Setting the format, even to the one it already has, holds Chrome-based
-            // browsers at that format until LinkBar quits. A session left unlocked keeps the camera's format.
-            let before = camera.activeFormat
+            let was = Self.describe(camera)
             let report = { [onFormat] (camera: AVCaptureDevice) in onFormat(CaptureFormats.current(of: camera)) }
             formatObservations = [
                 camera.observe(\.activeFormat, options: [.initial]) { camera, _ in report(camera) },
@@ -156,18 +154,22 @@ nonisolated final class PreviewCapture: @unchecked Sendable {
             session.inputs.forEach(session.removeInput)
             if session.canAddInput(input) { session.addInput(input) }
             session.commitConfiguration()
+            // A starting session puts the camera back to its default frame rate, 25 fps on a Link, under every
+            // app using it. It leaves a locked camera alone. The lock is only held and nothing is set. Setting
+            // the format, even to the one it already has, holds Chrome-based browsers at that format until
+            // LinkBar quits.
+            let locked = (try? camera.lockForConfiguration()) != nil
             if !session.inputs.isEmpty { session.startRunning() }
-            let (was, now) = (Self.describe(before), Self.describe(camera.activeFormat))
+            if locked { camera.unlockForConfiguration() }
+            let now = Self.describe(camera)
             log.info(
-                "Preview started. Format before \(was, privacy: .public), after \(now, privacy: .public)"
+                "Preview started. Format before \(was, privacy: .public), after \(now, privacy: .public), locked \(locked)"
             )
         }
     }
 
-    private static func describe(_ format: AVCaptureDevice.Format) -> String {
-        let size = CMVideoFormatDescriptionGetDimensions(format.formatDescription)
-        let code = format.formatDescription.mediaSubType.description
-        return "\(size.width)x\(size.height) \(code)"
+    private static func describe(_ camera: AVCaptureDevice) -> String {
+        "\(CaptureFormats.current(of: camera).title) \(camera.activeFormat.formatDescription.mediaSubType.description)"
     }
 
     func stop() {

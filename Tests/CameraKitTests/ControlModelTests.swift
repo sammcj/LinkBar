@@ -108,4 +108,16 @@ import Testing
         #expect(ByteCodec.bytes(hex: "zz") == nil)
         #expect(ByteCodec.hex([0, 255, 16]) == "00 ff 10")
     }
+
+    @Test func videoFormatsParseByHeightOrFullSizeAndMatchWhatTheCameraSends() {
+        let full = VideoFormat(width: 1920, height: 1080, frameRate: 60)
+        #expect(VideoFormat("1920x1080@60") == full)
+        #expect(VideoFormat("1080P60") == VideoFormat(width: 0, height: 1080, frameRate: 60))
+        for bad in ["1080", "1080p", "p60", "1920x1080p60", "1920x@60", "1080p0", "x"] {
+            #expect(VideoFormat(bad) == nil, "\(bad)")
+        }
+        #expect(VideoFormat("1080p60")?.isMet(by: full) == true)
+        #expect(VideoFormat("1080p30")?.isMet(by: full) == false)
+        #expect(VideoFormat("1280x1080@60")?.isMet(by: full) == false)
+    }
 }

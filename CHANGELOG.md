@@ -12,6 +12,8 @@
 - A preset is highlighted while the camera holds all of its settings
 - `make install` restarts LinkBar if it was running
 - Right-click the menu bar icon to open LinkBar with the camera off until the preview is clicked
+- Preview sets the camera to 1080p 60 fps when no other app is using it
+- `linkctl format` shows or sets the camera's video format
 
 ### Changed
 

@@ -11,7 +11,7 @@ struct LinkCtl: AsyncParsableCommand {
         version: LinkBarVersion.current,
         subcommands: [
             Status.self, List.self, Controls.self, Get.self, SetControl.self, Zoom.self, Pan.self, Tilt.self,
-            Centre.self, Mode.self, PresetCommand.self, Diag.self,
+            Centre.self, Mode.self, Format.self, PresetCommand.self, Diag.self,
         ]
     )
 }

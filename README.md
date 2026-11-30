@@ -37,6 +37,7 @@ linkctl status --json             # camera info and every setting
 linkctl zoom 1.5
 linkctl mode auto-framing
 linkctl centre
+linkctl format 1080p60            # video format for the next app that starts the video
 linkctl set image.hdr on
 linkctl controls                  # every control ID and the values it accepts
 linkctl preset save desk

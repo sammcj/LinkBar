@@ -299,6 +299,7 @@ linkctl get <control> | set <control> <value> # any control by ID
 linkctl set <control> <value> --experimental  # controls not yet confirmed on hardware
 linkctl zoom 1.5 | pan -10 | tilt 5 | centre  # pan and tilt are percent of the frame
 linkctl mode normal|auto-framing|whiteboard|deskview
+linkctl format [1080p60 | 1920x1080@60]        # show or set the video format
 linkctl preset list | save <name> [--include groups] | apply <name> | delete <name>
 linkctl diag probe | scan [--out file] | diff <a> <b> [--idle c]
 linkctl diag raw get <unit> <sel> | raw set <unit> <sel> <hex...> --unsafe

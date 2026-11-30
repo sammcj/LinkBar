@@ -170,6 +170,9 @@ nonisolated final class PreviewCapture: @unchecked Sendable {
             let current = session.inputs.compactMap { ($0 as? AVCaptureDeviceInput)?.device.uniqueID }
             if session.isRunning, current == [camera.uniqueID] { return }
             guard let input = try? AVCaptureDeviceInput(device: camera) else { return }
+            if !camera.isInUseByAnotherApplication, !Self.preferred.isMet(by: CaptureFormats.current(of: camera)) {
+                setPreferredFormat(on: device)
+            }
             let was = Self.describe(camera)
             let report = { [onFormat] (camera: AVCaptureDevice) in onFormat(CaptureFormats.current(of: camera)) }
             formatObservations = [
@@ -191,6 +194,43 @@ nonisolated final class PreviewCapture: @unchecked Sendable {
             log.info(
                 "Preview started. Format before \(was, privacy: .public), after \(now, privacy: .public), locked \(locked)"
             )
+        }
+    }
+
+    /// The format the preview asks for while no other app is using the camera. Apps that start the video later
+    /// with no choice of their own get it too.
+    static let preferred = VideoFormat(width: 1920, height: 1080, frameRate: 60)
+
+    /// A process that sets the camera's format holds Chrome-based browsers at that format until it exits, so
+    /// linkctl sets it and exits. Blocks until it has.
+    private func setPreferredFormat(on device: USBDeviceInfo) {
+        let helper = Bundle.main.bundleURL.appending(path: "Contents/Helpers/linkctl")
+        guard FileManager.default.isExecutableFile(atPath: helper.path) else { return }
+        let wanted = Self.preferred
+        let process = Process()
+        process.executableURL = helper
+        process.arguments =
+            ["format", "\(wanted.width)x\(wanted.height)@\(wanted.frameRate)"]
+            + (device.serial.map { ["--camera", $0] } ?? [])
+        process.standardOutput = FileHandle.nullDevice
+        let errors = Pipe()
+        process.standardError = errors
+        let exited = DispatchSemaphore(value: 0)
+        process.terminationHandler = { _ in exited.signal() }
+        do {
+            try process.run()
+        } catch {
+            log.error("linkctl did not start: \(error.localizedDescription, privacy: .public)")
+            return
+        }
+        guard exited.wait(timeout: .now() + 5) == .success else {
+            process.terminate()
+            log.error("linkctl took too long to set the format and was stopped")
+            return
+        }
+        if process.terminationStatus != 0 {
+            let message = String(decoding: errors.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+            log.error("linkctl could not set the format: \(message, privacy: .public)")
         }
     }
 

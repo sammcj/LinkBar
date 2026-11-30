@@ -6,6 +6,17 @@
 
 ## [Unreleased]
 
+### Added
+
+- Right-click a preset to have it set each time LinkBar launches
+- A preset is highlighted while the camera holds all of its settings
+- `make install` restarts LinkBar if it was running
+
+### Changed
+
+- Presets no longer save or set audio; audio saved in existing presets is ignored
+- Cmd+Q in the popover quits LinkBar
+
 ### Fixed
 
 - Opening the preview no longer drops the camera's frame rate to 25 fps

@@ -155,6 +155,14 @@ private actor ScriptedDriver: CameraDriver {
         #expect(Set(report.failures.keys) == [.zoom, "no.such.control", .mode])
     }
 
+    @Test func presetsLeaveAudioOut() async {
+        let controller = CameraController(driver: ScriptedDriver())
+        _ = await controller.apply(everything, streaming: true)
+        let saved = await controller.presetSettings(
+            groups: Set(ControlCategory.allCases), includeExperimental: true)
+        #expect(saved == everything.filter { $0.key != .audioMode })
+    }
+
     @Test func settingsFilterByGroup() {
         let controls = ScriptedDriver().controls
         #expect(
@@ -205,6 +213,23 @@ private actor ScriptedDriver: CameraDriver {
         #expect(record.presets.count == 1)
         #expect(record.presets[0].id == id)
         #expect(record.presets[0].settings == [.zoom: .number(2)])
+    }
+
+    @Test func launchPresetRoundTripsAndGoesWithItsPreset() throws {
+        let store = temporaryStore()
+        defer { try? FileManager.default.removeItem(at: store.url.deletingLastPathComponent()) }
+        try store.update { contents in
+            contents[camera: "SERIAL"].savePreset(named: "Desk", settings: [.zoom: .number(1.5)])
+            contents[camera: "SERIAL"].savePreset(named: "Wide", settings: [.zoom: .number(1)])
+            contents[camera: "SERIAL"].launchPresetID = contents[camera: "SERIAL"].presets[0].id
+        }
+        var record = try store.load()[camera: "SERIAL"]
+        #expect(record.launchPreset?.name == "Desk")
+        record.removePreset(id: record.presets[1].id)
+        #expect(record.launchPreset?.name == "Desk")
+        record.removePreset(id: record.presets[0].id)
+        #expect(record.presets.isEmpty)
+        #expect(record.launchPresetID == nil)
     }
 
     @Test func handEditedFilesWithCommentsLoad() throws {

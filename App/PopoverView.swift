@@ -193,10 +193,20 @@ private struct PresetStrip: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 6) {
                 ForEach(model.presets) { preset in
+                    let isActive = model.isActive(preset)
                     Button(preset.name) { model.applyPreset(preset) }
-                        .buttonStyle(ChipStyle())
+                        .buttonStyle(ChipStyle(isSelected: isActive))
+                        .accessibilityAddTraits(isActive ? .isSelected : [])
                         .contextMenu {
                             Button("Update to Current Settings") { Task { await model.updatePreset(preset) } }
+                            Toggle(
+                                "Set at Launch",
+                                isOn: Binding(
+                                    get: { model.launchPresetID == preset.id },
+                                    set: { model.setLaunchPreset($0 ? preset : nil) }
+                                )
+                            )
+                            Divider()
                             Button("Delete", role: .destructive) { model.deletePreset(preset) }
                         }
                 }
@@ -221,10 +231,10 @@ private struct PresetStrip: View {
 private struct SavePresetPage: View {
     @Environment(AppModel.self) private var model
     @State private var name = ""
-    @State private var groups: Set<ControlCategory> = [.mode, .framing, .image, .audio]
+    @State private var groups = ControlCategory.presetGroups
     @FocusState private var isNameFocused: Bool
 
-    private static let choices: [ControlCategory] = [.mode, .framing, .image, .audio]
+    private static let choices = ControlCategory.presetGroups.sorted()
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {

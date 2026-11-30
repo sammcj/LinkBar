@@ -20,6 +20,11 @@ final class AppModel {
     /// Nil when the system cannot say whether the camera is in use.
     private(set) var isStreaming: Bool?
     private(set) var presets: [Preset] = []
+    /// The preset put on the camera when the app starts.
+    private(set) var launchPresetID: UUID?
+    /// Cameras that have had their launch preset in this run, by storage key. Unplugging one and plugging it
+    /// back in must not undo what the user has changed since.
+    @ObservationIgnored private var launchPresetApplied: Set<String> = []
     private(set) var preferences = Preferences()
     /// The popover's preview captures video only while the popover is on screen.
     private(set) var isPopoverOpen = false
@@ -140,6 +145,7 @@ final class AppModel {
             reloadStore()
             await refresh()
             guard self.controller === controller else { return }
+            applyLaunchPreset()
             watchStream(of: device)
         } catch {
             guard selected == device, controller == nil else { return }
@@ -394,9 +400,13 @@ final class AppModel {
 
     // MARK: Presets and preferences
 
+    /// True while the camera holds everything the preset sets, so it stops being true with the first change.
+    func isActive(_ preset: Preset) -> Bool {
+        preset.settings(for: controls).isHeld(by: live)
+    }
+
     func applyPreset(_ preset: Preset) {
-        // A preset saved by an older version can name a control that has since been removed.
-        apply(preset.settings.filter { descriptor($0.key) != nil })
+        apply(preset.settings(for: controls))
     }
 
     func savePreset(named name: String, groups: Set<ControlCategory>, includeExperimental: Bool? = nil) async {
@@ -419,7 +429,19 @@ final class AppModel {
 
     func deletePreset(_ preset: Preset) {
         guard let key = info?.storageKey else { return }
-        updateStore { $0[camera: key].presets.removeAll { $0.id == preset.id } }
+        updateStore { $0[camera: key].removePreset(id: preset.id) }
+    }
+
+    /// Nil leaves the camera as it is when the app starts.
+    func setLaunchPreset(_ preset: Preset?) {
+        guard let key = info?.storageKey else { return }
+        updateStore { $0[camera: key].launchPresetID = preset?.id }
+    }
+
+    /// Once for each camera in a run of the app, the first time it connects.
+    private func applyLaunchPreset() {
+        guard let key = info?.storageKey, launchPresetApplied.insert(key).inserted else { return }
+        if let preset = presets.first(where: { $0.id == launchPresetID }) { applyPreset(preset) }
     }
 
     func renamePreset(_ preset: Preset, to name: String) {
@@ -480,6 +502,7 @@ final class AppModel {
         preferences = contents.preferences
         let record = info.map { contents[camera: $0.storageKey] } ?? CameraRecord()
         presets = record.presets
+        launchPresetID = record.launchPresetID
         // Choices from a burst still being written are not in the file yet.
         sticky = record.sticky.merging(unsaved) { _, new in new }
             .filtered(to: preferences.stickyGroups, using: controls)

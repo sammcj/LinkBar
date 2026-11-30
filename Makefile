@@ -36,6 +36,7 @@ ICON_SET := App/Assets.xcassets/AppIcon.appiconset
 
 APP_INSTALL_DIR ?= /Applications
 CLI_INSTALL_DIR ?= $(HOME)/.local/bin
+INSTALLED_APP := $(APP_INSTALL_DIR)/$(APP_NAME).app
 
 # Build credentials live in the login keychain under this service (`make setup-release-keychain`). Each is read on
 # first use only, so lint and test never touch the Keychain. Environment variables override them. Accounts:
@@ -133,12 +134,22 @@ icon: ## Render Design/AppIcon.svg into the app's asset catalog (needs resvg)
 	done
 	@echo "Rendered $(ICON_SET)"
 
-install: app ## Install the app and put linkctl on the PATH
-	rm -rf "$(APP_INSTALL_DIR)/$(APP_NAME).app"
-	ditto $(APP) "$(APP_INSTALL_DIR)/$(APP_NAME).app"
-	mkdir -p "$(CLI_INSTALL_DIR)"
-	ln -sf "$(APP_INSTALL_DIR)/$(APP_NAME).app/Contents/Helpers/linkctl" "$(CLI_INSTALL_DIR)/linkctl"
-	@echo "Installed $(APP_INSTALL_DIR)/$(APP_NAME).app and $(CLI_INSTALL_DIR)/linkctl"
+install: app ## Install the app and put linkctl on the PATH. A running LinkBar is restarted.
+	@# One shell, so the restart at the end knows whether the app was running at the start.
+	@# The running app is found by the full path of the installed binary, so nothing else can match.
+	@set -e; \
+	pids=$$(pgrep -f '^$(INSTALLED_APP)/Contents/MacOS/$(APP_NAME)( |$$)' || true); \
+	if [ -n "$$pids" ]; then \
+		echo "Quitting the running $(APP_NAME)"; \
+		kill $$pids; \
+		for _ in $$(seq 50); do kill -0 $$pids 2>/dev/null || break; sleep 0.1; done; \
+	fi; \
+	rm -rf "$(INSTALLED_APP)"; \
+	ditto $(APP) "$(INSTALLED_APP)"; \
+	mkdir -p "$(CLI_INSTALL_DIR)"; \
+	ln -sf "$(INSTALLED_APP)/Contents/Helpers/linkctl" "$(CLI_INSTALL_DIR)/linkctl"; \
+	echo "Installed $(INSTALLED_APP) and $(CLI_INSTALL_DIR)/linkctl"; \
+	if [ -n "$$pids" ]; then open "$(INSTALLED_APP)"; echo "Restarted $(APP_NAME)"; fi
 
 setup-signing: ## Show the identities and credentials each build will use
 	@echo "Codesigning identities:"

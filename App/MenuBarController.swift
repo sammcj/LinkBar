@@ -217,11 +217,13 @@ private final class PopoverPanel: NSPanel {
     }
 
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
-        // The panel can hold the keyboard while another app is in front. Cmd+Q typed then is meant for
-        // that app and must not quit LinkBar. Cmd+W closes the panel, as it would any window.
+        // The panel can hold the keyboard while another app is in front. A shortcut typed then was still
+        // typed at LinkBar, so Cmd+Q quits it and Cmd+W closes the panel, as in any window.
         if event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command {
             switch event.charactersIgnoringModifiers {
-            case "q": return true
+            case "q":
+                NSApp.terminate(nil)
+                return true
             case "w":
                 onEscape?()
                 return true

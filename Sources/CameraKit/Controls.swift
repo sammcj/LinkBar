@@ -141,6 +141,10 @@ public enum ControlCategory: String, Sendable, Codable, CaseIterable, Comparable
     public static func < (lhs: ControlCategory, rhs: ControlCategory) -> Bool {
         allCases.firstIndex(of: lhs)! < allCases.firstIndex(of: rhs)!
     }
+
+    /// The groups a preset saves and sets. Audio is left out, so picking a preset for the picture never
+    /// changes the microphone.
+    public static let presetGroups: Set<ControlCategory> = [.mode, .framing, .image]
 }
 
 /// Write order. A mode change resets zoom and framing, so later stages are written after earlier ones.

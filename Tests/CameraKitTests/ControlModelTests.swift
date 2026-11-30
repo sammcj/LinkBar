@@ -69,6 +69,30 @@ import Testing
         #expect(throws: CameraError.self) { try mode.parse("disco") }
     }
 
+    @Test func aPresetCoversThePictureAndIsHeldWhileItMatches() {
+        let controls = [
+            ControlDescriptor(
+                id: .zoom, title: "Zoom", group: .framing, kind: .range(min: 1, max: 4, step: 0.1), stage: .zoom),
+            ControlDescriptor(
+                id: .brightness, title: "Brightness", group: .image, kind: .range(min: 0, max: 100, step: 1),
+                stage: .image),
+            ControlDescriptor(id: .audioMute, title: "Mute", group: .audio, kind: .toggle, stage: .audio),
+        ]
+        // Saved by an older version: it holds an audio setting, and gamma, which this camera does not have.
+        let preset = Preset(
+            name: "Desk",
+            settings: [.zoom: .number(1.7), .brightness: .number(50), .audioMute: .bool(false), .gamma: .number(100)])
+        let covered = preset.settings(for: controls)
+        #expect(covered == [.zoom: .number(1.7), .brightness: .number(50)])
+
+        // Muting the microphone is no change to the preset.
+        let live: CameraSettings = [.zoom: .number(1.703), .brightness: .number(50), .audioMute: .bool(true)]
+        #expect(covered.isHeld(by: live))
+        #expect(!covered.isHeld(by: live.merging([.zoom: .number(2)]) { _, new in new }))
+        #expect(!covered.isHeld(by: [.zoom: .number(1.7)]))
+        #expect(!Preset(name: "Old", settings: [.audioMute: .bool(true)]).settings(for: controls).isHeld(by: live))
+    }
+
     @Test func valuesPrintForTheCommandLine() {
         #expect(ControlValue.number(1.5).description == "1.5")
         #expect(ControlValue.number(4000).description == "4000")

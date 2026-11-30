@@ -10,6 +10,12 @@ public struct Preset: Codable, Identifiable, Sendable, Equatable {
         self.name = name
         self.settings = settings
     }
+
+    /// What the preset sets on a camera with these controls. A preset saved by an older version can hold
+    /// audio settings or a control that has since been removed. Neither is applied.
+    public func settings(for controls: [ControlDescriptor]) -> CameraSettings {
+        settings.filtered(to: ControlCategory.presetGroups, using: controls)
+    }
 }
 
 /// Everything saved for one camera, keyed by its serial number in the file.
@@ -17,18 +23,34 @@ public struct CameraRecord: Codable, Sendable, Equatable {
     public var presets: [Preset]
     /// The last values chosen for controls in a sticky group. Re-applied whenever a stream starts.
     public var sticky: CameraSettings
+    /// The preset the app puts on the camera when it starts. Nil for none.
+    public var launchPresetID: UUID?
 
-    public init(presets: [Preset] = [], sticky: CameraSettings = [:]) {
+    public init(presets: [Preset] = [], sticky: CameraSettings = [:], launchPresetID: UUID? = nil) {
         self.presets = presets
         self.sticky = sticky
+        self.launchPresetID = launchPresetID
     }
 
-    private enum CodingKeys: String, CodingKey { case presets, sticky }
+    private enum CodingKeys: String, CodingKey {
+        case presets, sticky
+        case launchPresetID = "launchPreset"
+    }
 
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         presets = try container.decodeIfPresent([Preset].self, forKey: .presets) ?? []
         sticky = try container.decodeIfPresent(CameraSettings.self, forKey: .sticky) ?? [:]
+        launchPresetID = try container.decodeIfPresent(UUID.self, forKey: .launchPresetID)
+    }
+
+    public var launchPreset: Preset? {
+        presets.first { $0.id == launchPresetID }
+    }
+
+    public mutating func removePreset(id: UUID) {
+        presets.removeAll { $0.id == id }
+        if launchPresetID == id { launchPresetID = nil }
     }
 
     public func preset(named name: String) -> Preset? {

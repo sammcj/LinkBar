@@ -164,8 +164,10 @@ public actor CameraController {
     /// The current values worth saving as a preset.
     ///
     /// Controls under an active "auto" toggle are left out, because writing them back would fight the camera.
+    /// So is any group a preset does not cover.
     public func presetSettings(groups: Set<ControlCategory>, includeExperimental: Bool) async -> CameraSettings {
         let live = await snapshot()
+        let groups = groups.intersection(ControlCategory.presetGroups)
         return live.filter { id, _ in
             guard let descriptor = descriptors[id], groups.contains(descriptor.group) else { return false }
             if descriptor.experimental, !includeExperimental { return false }
@@ -190,6 +192,12 @@ extension ControlValue {
 }
 
 extension CameraSettings {
+    /// True while `live` holds every value here, within the rounding a camera does. Empty settings are held
+    /// by nothing.
+    public func isHeld(by live: CameraSettings) -> Bool {
+        !isEmpty && allSatisfy { id, value in live[id]?.isClose(to: value) == true }
+    }
+
     /// Keeps the controls that belong to the given groups.
     public func filtered(to groups: Set<ControlCategory>, using controls: [ControlDescriptor]) -> CameraSettings {
         let allowed = Set(controls.filter { groups.contains($0.group) }.map(\.id))

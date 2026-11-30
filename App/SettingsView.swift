@@ -267,7 +267,8 @@ private struct PresetRow: View {
     }
 
     private var summary: String {
-        preset.settings.sorted { $0.key < $1.key }
+        // With no camera attached there are no controls to say what the preset covers.
+        (model.isConnected ? preset.settings(for: model.controls) : preset.settings).sorted { $0.key < $1.key }
             .map { id, value in "\(model.descriptor(id)?.title ?? id.rawValue) \(value)" }
             .joined(separator: " · ")
     }

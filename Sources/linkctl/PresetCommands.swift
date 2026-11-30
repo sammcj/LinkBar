@@ -29,7 +29,8 @@ struct PresetList: AsyncParsableCommand {
             print("No presets saved for \(device.name).")
         } else {
             for preset in presets {
-                let summary = preset.settings.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }
+                let covered = preset.settings(for: session.controller.controls)
+                let summary = covered.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }
                 print("\(preset.name)  \(summary.joined(separator: " "))")
             }
         }
@@ -46,9 +47,15 @@ struct PresetSave: AsyncParsableCommand {
     @Argument var name: String
     @Option(
         name: .long, parsing: .upToNextOption,
-        help: "Groups to include: mode, framing, image, audio. Default: all four.")
-    var include: [ControlCategory] = [.mode, .framing, .image, .audio]
+        help: "Groups to include: mode, framing, image. Default: all three.")
+    var include: [ControlCategory] = ControlCategory.presetGroups.sorted()
     @Flag(help: "Include controls whose encoding has not been confirmed on hardware.") var experimental = false
+
+    func validate() throws {
+        guard Set(include).isSubset(of: ControlCategory.presetGroups) else {
+            throw ValidationError("Presets hold mode, framing and image settings only.")
+        }
+    }
 
     func run() async throws {
         let session = try await Session.open(options)
@@ -74,9 +81,7 @@ struct PresetApply: AsyncParsableCommand {
             throw ValidationError("No preset named \"\(name)\" for \(session.device.name).")
         }
         // Saving an experimental control into a preset was the opt-in.
-        // A preset saved by an older version can name a control that has since been removed.
-        let known = preset.settings.filter { session.controller.descriptor(for: $0.key) != nil }
-        try await session.apply(known, allowExperimental: true)
+        try await session.apply(preset.settings(for: session.controller.controls), allowExperimental: true)
     }
 }
 
@@ -92,7 +97,7 @@ struct PresetDelete: AsyncParsableCommand {
         let key = session.controller.info.storageKey
         let removed = try SettingsStore().update { contents -> Bool in
             guard let preset = contents[camera: key].preset(named: name) else { return false }
-            contents[camera: key].presets.removeAll { $0.id == preset.id }
+            contents[camera: key].removePreset(id: preset.id)
             return true
         }
         guard removed else { throw ValidationError("No preset named \"\(name)\" for \(device.name).") }

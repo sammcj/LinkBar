@@ -39,7 +39,7 @@ New protocol facts found during this exploration (selector known, value encoding
 Goals:
 
 - Fast menu bar control of every setting the camera stores or applies itself.
-- Presets that save and restore framing, mode, image and audio together or separately.
+- Presets that save and restore framing, mode and image together or separately. They never hold audio.
 - A CLI with the same capabilities, for scripts and Stream Deck style tools.
 - Camera support is a driver behind a brand-neutral interface. A new Insta360 model is a new profile. A new brand is a new driver target.
 - Every build, lint, test and release step runs from the Makefile. The Xcode GUI is never needed.
